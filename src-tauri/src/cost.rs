@@ -33,7 +33,6 @@ pub struct Cost {
     seven_day: Option<f64>,
     /// 요금을 모르는 모델이 있어 실제보다 적게 나온다.
     incomplete: bool,
-    won_per_dollar: f64,
 }
 
 /// 처음에는 일주일 치 기록을 모두 읽어 몇 초 걸릴 수 있으므로 화면 스레드 밖에서 돈다.
@@ -52,7 +51,6 @@ pub fn cost(app: AppHandle) -> Cost {
         five_hour: spent(latest.as_ref().and_then(|u| u.five_hour.as_ref()), 5 * HOUR_MS),
         seven_day: spent(latest.as_ref().and_then(|u| u.seven_day.as_ref()), WEEK_MS),
         incomplete: log.messages.values().any(|m| m.dollars.is_none()),
-        won_per_dollar: WON_PER_DOLLAR,
     }
 }
 

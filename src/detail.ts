@@ -19,7 +19,6 @@ interface Cost {
   sevenDay: number | null;
   /** 요금을 모르는 모델이 있어 실제보다 적게 나온다. */
   incomplete: boolean;
-  wonPerDollar: number;
 }
 
 const element = (id: string) => document.getElementById(id)!;
@@ -56,7 +55,8 @@ function paceText(usedPercent: number, ideal: number): string {
 
 function costText(value: number | null | undefined): string | null {
   if (cost === undefined) return "계산 중…";
-  return typeof value === "number" ? `약 ${won.format(Math.round(value))}원` : null;
+  if (typeof value !== "number") return null;
+  return `약 ${won.format(Math.round(value))}원${cost.incomplete ? " 이상" : ""}`;
 }
 
 function limitSection(title: string, limit: Limit, period: number, spent: string | null) {
@@ -89,13 +89,6 @@ function extraText(usage: BarState["usage"]): string {
   return `추가 사용량 ${money.format(used)}${limit}`;
 }
 
-/** 금액이 늦게 와도 창 높이가 바뀌지 않게, 계산하는 동안에도 같은 줄 수로 보여 준다. */
-function basisText(): string {
-  const rate = cost ? `(1달러 = ${cost.wonPerDollar.toLocaleString("ko-KR")}원)` : "";
-  const missing = cost?.incomplete ? " 요금을 모르는 모델은 뺐습니다." : "";
-  return `금액은 이 PC의 Claude Code 기록을 API 요금${rate}으로 환산한 어림값이며 실제 청구액이 아닙니다.${missing}`;
-}
-
 function render(state: BarState) {
   current = state;
   if (state.updatedAt !== costOf) {
@@ -125,7 +118,6 @@ function render(state: BarState) {
   element("limits").hidden = sections.length === 0;
 
   showText("extra", extraText(usage));
-  showText("basis", sections.length === 0 ? "" : basisText());
   element("updated").textContent = updatedAt === null ? "" : `${clock.format(updatedAt)} 갱신`;
   fitWindow();
 }
