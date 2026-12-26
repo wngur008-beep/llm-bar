@@ -1,0 +1,81 @@
+/* 막대와 상세 위젯이 함께 쓰는 색, 글꼴, 진행 막대. */
+:root {
+  --text: #ffffff;
+  --muted: rgb(255 255 255 / 0.72);
+  --track: rgb(255 255 255 / 0.2);
+  --normal: rgb(255 255 255 / 0.78);
+  --warn: #ff9d3c;
+  --high: #ff5a52;
+  --pace: #ffffff;
+  --pace-edge: rgb(0 0 0 / 0.7);
+}
+
+:root[data-theme="light"] {
+  --text: #1b1b1b;
+  --muted: rgb(0 0 0 / 0.62);
+  --track: rgb(0 0 0 / 0.14);
+  --normal: rgb(0 0 0 / 0.6);
+  --warn: #d66a00;
+  --high: #c42b1c;
+  /* 밝은 바탕에서는 흰 선이 보이지 않는다. */
+  --pace: #000000;
+  --pace-edge: rgb(255 255 255 / 0.9);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  overflow: hidden;
+  color: var(--muted);
+  font: 12px/16px "Segoe UI Variable Text", "Segoe UI", "Malgun Gothic", sans-serif;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.percent {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.meter {
+  position: relative;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--track);
+}
+
+.fill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--normal);
+}
+
+[data-level="warn"] .fill {
+  background: var(--warn);
+}
+
+[data-level="high"] .fill {
+  background: var(--high);
+}
+
+/* 적정 사용량 선. 비슷한 색의 채움 위에서도 보이게 테두리를 두른다. */
+.pace {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--pace);
+  box-shadow: 0 0 0 1px var(--pace-edge);
+}
+
+.stale .limit {
+  opacity: 0.5;
+}

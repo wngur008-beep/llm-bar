@@ -4,6 +4,8 @@
 const FALLBACK_TRAY_WIDTH: i32 = 320;
 /// 막대와 알림 영역 사이의 간격(배율 100% 기준).
 const GAP: i32 = 4;
+/// 상세 위젯을 작업표시줄과 화면 끝에서 띄우는 간격(배율 100% 기준).
+const POPUP_GAP: i32 = 12;
 
 /// 화면 좌표(물리 픽셀) 사각형.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,6 +62,17 @@ impl Track {
             room => (f64::from(left - self.left) / f64::from(room)).clamp(0.0, 1.0),
         }
     }
+}
+
+/// 상세 위젯의 왼쪽 위 좌표. 막대 가운데에 맞추되 화면 끝을 넘지 않는다.
+pub fn popup_origin(bar: Rect, monitor: Rect, (width, height): (i32, i32), dpi: u32) -> (i32, i32) {
+    let gap = POPUP_GAP * dpi as i32 / 96;
+    let centered = (bar.left + bar.right - width) / 2;
+    let left = centered.min(monitor.right - gap - width).max(monitor.left + gap);
+    let above = bar.top - gap - height;
+    // 작업표시줄이 화면 위쪽에 있으면 아래로 편다.
+    let top = if above < monitor.top { bar.bottom + gap } else { above };
+    (left, top)
 }
 
 /// 자동 숨김으로 작업표시줄이 절반 넘게 화면 밖으로 나갔는지.
@@ -152,6 +165,32 @@ mod tests {
         let track = Track::new(taskbar, Some(rect(-250, 1032, 0, 1080)), 96);
         assert_eq!(track.left_at(1.0, 300), -250 - 4 - 300);
         assert_eq!(track.left_at(0.0, 300), -1920);
+    }
+
+    #[test]
+    fn popup_opens_above_the_middle_of_the_bar() {
+        let bar = rect(800, 1032, 1100, 1080);
+        assert_eq!(popup_origin(bar, MONITOR, (320, 400), 96), (790, 1032 - 12 - 400));
+        // 배율 150%에서는 간격도 1.5배다.
+        assert_eq!(popup_origin(bar, MONITOR, (480, 600), 144), (710, 1032 - 18 - 600));
+    }
+
+    #[test]
+    fn popup_stays_on_the_monitor() {
+        let left_of = |bar_left: i32| {
+            popup_origin(rect(bar_left, 1032, bar_left + 100, 1080), MONITOR, (320, 400), 96).0
+        };
+        assert_eq!(left_of(0), 12);
+        assert_eq!(left_of(1820), 1920 - 12 - 320);
+        // 주 모니터의 왼쪽 끝이 0이 아닐 때.
+        let shifted = rect(-1920, 0, 0, 1080);
+        assert_eq!(popup_origin(rect(-1920, 1032, -1800, 1080), shifted, (320, 400), 96).0, -1908);
+    }
+
+    #[test]
+    fn popup_opens_downward_from_a_taskbar_at_the_top() {
+        let bar = rect(800, 0, 1100, 48);
+        assert_eq!(popup_origin(bar, MONITOR, (320, 400), 96), (790, 60));
     }
 
     #[test]

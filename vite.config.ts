@@ -10,6 +10,6 @@ export default defineConfig({
   },
   build: {
     target: "es2022",
-    rollupOptions: { input: ["bar.html"] },
+    rollupOptions: { input: ["bar.html", "detail.html"] },
   },
 });

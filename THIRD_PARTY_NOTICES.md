@@ -2,7 +2,8 @@
 
 ## Pane
 
-작업표시줄 위 창 유지 방식과 Claude 사용량 조회 코드의 일부를 Pane에서 옮겨 왔습니다.
+작업표시줄 위 창 유지 방식과 Claude 사용량 조회 코드의 일부를 Pane에서 옮겨 왔고,
+Claude Code 사용 기록을 세는 방법을 참고했습니다.
 <https://github.com/ItsJazii/pane>
 
 ```text

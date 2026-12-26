@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Claude 사용량</title>
+    <link rel="stylesheet" href="/src/theme.css" />
+    <link rel="stylesheet" href="/src/detail.css" />
+  </head>
+  <body>
+    <main id="detail">
+      <header>
+        <h1>Claude 사용량</h1>
+        <span id="plan"></span>
+      </header>
+      <p id="notice"></p>
+      <div id="limits"></div>
+      <p id="extra"></p>
+      <p id="basis"></p>
+      <button id="open-reset" title="claude.ai의 사용량 설정을 브라우저로 엽니다. 초기화를 받은 계정에만 쓰기 버튼이 있습니다.">
+        받아 둔 한도 초기화 쓰기 (claude.ai) ↗
+      </button>
+      <footer>
+        <span id="updated"></span>
+        <button id="refresh">새로고침</button>
+      </footer>
+    </main>
+    <template id="limit">
+      <section class="limit">
+        <div class="heading">
+          <h2 class="title"></h2>
+          <b class="percent"></b>
+        </div>
+        <div class="meter"><div class="fill"></div><i class="pace"></i></div>
+        <dl>
+          <div class="row reset"><dt>초기화</dt><dd></dd></div>
+          <div class="row ideal"><dt>적정 사용량</dt><dd></dd></div>
+          <div class="row cost"><dt>사용 금액</dt><dd></dd></div>
+        </dl>
+      </section>
+    </template>
+    <script type="module" src="/src/detail.ts"></script>
+  </body>
+</html>

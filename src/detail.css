@@ -1,0 +1,120 @@
+:root {
+  /* detail.rs의 창 바탕색과 같다. */
+  --surface: #2c2c2c;
+  --button: rgb(255 255 255 / 0.08);
+  --hover: rgb(255 255 255 / 0.14);
+}
+
+:root[data-theme="light"] {
+  --surface: #f9f9f9;
+  --button: rgb(0 0 0 / 0.05);
+  --hover: rgb(0 0 0 / 0.1);
+}
+
+body {
+  background: var(--surface);
+}
+
+#detail {
+  display: grid;
+  gap: 14px;
+  width: 320px;
+  padding: 16px;
+}
+
+header,
+.heading,
+.row,
+footer {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+h1,
+h2 {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+h2 {
+  font-size: 13px;
+}
+
+#plan {
+  padding: 1px 8px;
+  border-radius: 9px;
+  background: var(--button);
+}
+
+#notice {
+  color: var(--warn);
+  white-space: pre-line;
+}
+
+#limits {
+  display: grid;
+  gap: 18px;
+}
+
+.heading .percent {
+  font-size: 18px;
+  line-height: 24px;
+}
+
+#detail .meter {
+  height: 6px;
+  margin: 4px 0 10px;
+  border-radius: 3px;
+}
+
+#detail .fill {
+  border-radius: 3px;
+}
+
+.row {
+  line-height: 20px;
+}
+
+dd {
+  color: var(--text);
+}
+
+/* 진행 막대의 선이 무엇인지 알려 주는 표시. */
+.ideal dt::before {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 10px;
+  margin-right: 6px;
+  background: var(--pace);
+  vertical-align: -1px;
+}
+
+#basis {
+  font-size: 11px;
+}
+
+footer {
+  align-items: center;
+}
+
+button {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--button);
+  color: var(--text);
+  font: inherit;
+}
+
+button:hover {
+  background: var(--hover);
+}
+
+button:disabled {
+  background: none;
+  color: var(--muted);
+}

@@ -6,7 +6,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, State};
 
 use crate::bar;
 use crate::usage::{self, FetchError, Usage};
@@ -30,15 +30,20 @@ pub enum Problem {
 
 /// 조회에 실패해도 마지막 정상 값은 남겨 둔다.
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Latest {
-    usage: Option<Usage>,
+    pub usage: Option<Usage>,
     problem: Option<Problem>,
+    /// `usage`를 받은 시각(epoch ms).
+    updated_at: Option<i64>,
 }
 
 impl Latest {
-    fn record(&mut self, result: Result<Usage, FetchError>) {
+    fn record(&mut self, result: Result<Usage, FetchError>, now: i64) {
         match result {
-            Ok(usage) => *self = Self { usage: Some(usage), problem: None },
+            Ok(usage) => {
+                *self = Self { usage: Some(usage), problem: None, updated_at: Some(now) };
+            }
             Err(FetchError::SignIn) => self.problem = Some(Problem::SignIn),
             Err(_) => self.problem = Some(Problem::Failed),
         }
@@ -85,6 +90,11 @@ impl Poller {
     }
 }
 
+#[tauri::command]
+pub fn refresh(poller: State<'_, Poller>) {
+    poller.refresh();
+}
+
 pub fn start(app: &AppHandle) {
     let (requests, received) = mpsc::channel();
     app.manage(Poller { latest: Mutex::default(), requests });
@@ -100,7 +110,7 @@ fn run(app: &AppHandle, received: &Receiver<()>) {
             eprintln!("사용량을 조회하지 못했습니다: {e:?}");
         }
         let mut schedule = Schedule::after(&result, Instant::now());
-        app.state::<Poller>().latest.lock().unwrap().record(result);
+        app.state::<Poller>().latest.lock().unwrap().record(result, usage::now_ms());
         bar::push_state(app);
 
         while let Some(left) = schedule.next.checked_duration_since(Instant::now()) {
@@ -116,7 +126,7 @@ mod tests {
     use super::*;
 
     fn usage() -> Usage {
-        Usage { five_hour: None, seven_day: None, models: vec![], extra: None }
+        Usage { plan: None, five_hour: None, seven_day: None, models: vec![], extra: None }
     }
 
     /// 조회가 끝난 뒤 다음 조회까지의 초: (그냥 두면, 바로 새로고침을 누르면).
@@ -150,15 +160,17 @@ mod tests {
     #[test]
     fn a_failure_keeps_the_last_good_values() {
         let mut latest = Latest::default();
-        latest.record(Err(FetchError::Failed("offline".into())));
-        assert_eq!(latest, Latest { usage: None, problem: Some(Problem::Failed) });
+        latest.record(Err(FetchError::Failed("offline".into())), 1);
+        let failed = Some(Problem::Failed);
+        assert_eq!(latest, Latest { usage: None, problem: failed, updated_at: None });
 
-        latest.record(Ok(usage()));
-        assert_eq!(latest, Latest { usage: Some(usage()), problem: None });
+        latest.record(Ok(usage()), 2);
+        let good = Latest { usage: Some(usage()), problem: None, updated_at: Some(2) };
+        assert_eq!(latest, good);
 
-        latest.record(Err(FetchError::RateLimited(None)));
-        assert_eq!(latest, Latest { usage: Some(usage()), problem: Some(Problem::Failed) });
-        latest.record(Err(FetchError::SignIn));
-        assert_eq!(latest, Latest { usage: Some(usage()), problem: Some(Problem::SignIn) });
+        latest.record(Err(FetchError::RateLimited(None)), 3);
+        assert_eq!(latest, Latest { problem: failed, ..good.clone() });
+        latest.record(Err(FetchError::SignIn), 4);
+        assert_eq!(latest, Latest { problem: Some(Problem::SignIn), ..good });
     }
 }

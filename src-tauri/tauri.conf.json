@@ -28,6 +28,22 @@
         "skipTaskbar": true,
         "dragDropEnabled": false,
         "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --host-resolver-rules=\"MAP * ~NOTFOUND, EXCLUDE localhost\""
+      },
+      {
+        "label": "detail",
+        "create": false,
+        "parent": "bar",
+        "url": "detail.html",
+        "title": "Claude 사용량",
+        "width": 320,
+        "height": 400,
+        "visible": false,
+        "focus": false,
+        "resizable": false,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "dragDropEnabled": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --host-resolver-rules=\"MAP * ~NOTFOUND, EXCLUDE localhost\""
       }
     ],
     "security": {

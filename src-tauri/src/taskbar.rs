@@ -59,7 +59,7 @@ impl Taskbar {
 
 /// 주 모니터는 언제나 (0, 0)을 포함한다. 숨은 작업표시줄은 아래쪽 모니터에 걸칠 수 있어서
 /// 작업표시줄의 좌표로 모니터를 찾지 않는다.
-fn primary_monitor() -> Option<Rect> {
+pub fn primary_monitor() -> Option<Rect> {
     let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
     unsafe {
         let monitor = MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY);

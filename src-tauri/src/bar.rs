@@ -17,6 +17,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, ReleaseCapture, 
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
+use crate::detail;
 use crate::menu;
 use crate::placement::Rect;
 use crate::poller::{Latest, Poller};
@@ -233,7 +234,11 @@ impl Bar {
     unsafe fn release(&self, hwnd: HWND) {
         let Some(press) = self.press.take() else { return };
         let _ = ReleaseCapture();
-        if !press.moved || self.settings().get().locked {
+        if !press.moved {
+            detail::toggle(&self.app);
+            return;
+        }
+        if self.settings().get().locked {
             return;
         }
         if let (Some(taskbar), Some(rect)) = (Taskbar::find(), window_rect(hwnd)) {
@@ -248,6 +253,10 @@ impl Bar {
         else {
             return;
         };
+        // 위젯이 열려 있으면 먼저 닫아야 쓰던 창을 알 수 있다.
+        if let Some(widget) = self.app.get_webview_window("detail") {
+            detail::close_detail(widget);
+        }
         let previous = GetForegroundWindow();
         let _ = window.popup_menu(&menu);
         // 메뉴는 바깥을 눌렀을 때 닫히려고 잠깐 포커스를 가져간다. 쓰던 창에 돌려준다.

@@ -14,6 +14,7 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+memchr = "2"
 time = { version = "0.3", features = ["parsing"] }
 ureq = { version = "3", default-features = false, features = ["native-tls-no-default"] }
 windows = { version = "0.62", features = [
@@ -26,3 +27,7 @@ windows = { version = "0.62", features = [
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
+
+# 사용 기록이 수백 MB라 개발 빌드에서도 글자 찾기만은 최적화한다.
+[profile.dev.package.memchr]
+opt-level = 3

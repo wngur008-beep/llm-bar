@@ -2,6 +2,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod bar;
+mod cost;
+mod detail;
 mod menu;
 mod placement;
 mod poller;
@@ -9,16 +11,28 @@ mod settings;
 mod taskbar;
 mod usage;
 
+use std::sync::Mutex;
+
+use cost::CostLog;
 use settings::SettingsStore;
 use tauri::Manager;
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![bar::bar_state, bar::resize_bar])
+        .invoke_handler(tauri::generate_handler![
+            bar::bar_state,
+            bar::resize_bar,
+            cost::cost,
+            detail::show_detail,
+            detail::close_detail,
+            detail::open_usage_page,
+            poller::refresh,
+        ])
         .on_menu_event(menu::on_event)
         .setup(|app| {
             let path = app.path().app_config_dir()?.join("settings.json");
             app.manage(SettingsStore::load(path));
+            app.manage(Mutex::new(CostLog::default()));
             poller::start(app.handle());
             let window = app.get_webview_window("bar").ok_or("막대 창이 없습니다")?;
             bar::attach(&window)

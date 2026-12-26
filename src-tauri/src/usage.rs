@@ -21,6 +21,8 @@ const DAY_SECS: u64 = 24 * 60 * 60;
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Usage {
+    /// 요금제 이름. 응답에는 없어서 인증 파일에서 읽는다.
+    pub plan: Option<String>,
     pub five_hour: Option<Limit>,
     pub seven_day: Option<Limit>,
     /// 모델별 주간 한도.
@@ -82,9 +84,8 @@ pub fn client() -> Agent {
 /// 인증 파일을 새로 읽어 사용량을 한 번 조회한다. 토큰이 만료됐으면 서버를 부르지 않는다.
 pub fn fetch(client: &Agent) -> Result<Usage, FetchError> {
     let now = OffsetDateTime::now_utc();
-    let token = read_credentials()
-        .and_then(|text| access_token(&text, now))
-        .ok_or(FetchError::SignIn)?;
+    let credentials = read_credentials().ok_or(FetchError::SignIn)?;
+    let token = access_token(&credentials, now).ok_or(FetchError::SignIn)?;
     let mut response = client
         .get(USAGE_URL)
         .header("authorization", format!("Bearer {token}"))
@@ -93,15 +94,20 @@ pub fn fetch(client: &Agent) -> Result<Usage, FetchError> {
         .map_err(|e| FetchError::Failed(e.to_string()))?;
     let body = response.body_mut().read_to_string().unwrap_or_default();
     let retry_after = response.headers().get("retry-after").and_then(|v| v.to_str().ok());
-    read_response(response.status().as_u16(), retry_after, &body, now)
+    let usage = read_response(response.status().as_u16(), retry_after, &body, now)?;
+    Ok(Usage { plan: plan(&credentials), ..usage })
+}
+
+/// Claude Code가 인증 파일과 대화 기록을 두는 폴더.
+pub fn config_dir() -> Option<PathBuf> {
+    match std::env::var_os("CLAUDE_CONFIG_DIR") {
+        Some(dir) => Some(PathBuf::from(dir)),
+        None => Some(std::env::home_dir()?.join(".claude")),
+    }
 }
 
 fn read_credentials() -> Option<String> {
-    let dir = match std::env::var_os("CLAUDE_CONFIG_DIR") {
-        Some(dir) => PathBuf::from(dir),
-        None => std::env::home_dir()?.join(".claude"),
-    };
-    std::fs::read_to_string(dir.join(".credentials.json")).ok()
+    std::fs::read_to_string(config_dir()?.join(".credentials.json")).ok()
 }
 
 /// 만료되지 않은 토큰만 돌려준다. 왜 없는지 알리면서 파일 내용을 흘리지 않도록 이유는 버린다.
@@ -112,6 +118,22 @@ fn access_token(credentials: &str, now: OffsetDateTime) -> Option<String> {
         return None;
     }
     oauth["accessToken"].as_str().filter(|token| !token.is_empty()).map(str::to_owned)
+}
+
+fn plan(credentials: &str) -> Option<String> {
+    let doc: Value = serde_json::from_str(credentials).ok()?;
+    let oauth = &doc["claudeAiOauth"];
+    let tier = oauth["rateLimitTier"].as_str().unwrap_or_default();
+    let name = match oauth["subscriptionType"].as_str()? {
+        "pro" => "Pro",
+        // Max 20x는 Ultra로 이름이 바뀌었지만 파일에는 그대로 max로 남는다.
+        "max" if tier.ends_with("_max_20x") => "Ultra",
+        "max" => "Max",
+        "team" => "Team",
+        "enterprise" => "Enterprise",
+        other => other,
+    };
+    Some(name.to_owned())
 }
 
 fn read_response(
@@ -172,7 +194,8 @@ fn parse(body: &Value) -> Option<Usage> {
         models.extend(window(key).map(|limit| ModelLimit { model: model.into(), limit }));
     }
 
-    Some(Usage { five_hour, seven_day, models, extra: extra_usage(&body["extra_usage"]) })
+    let extra = extra_usage(&body["extra_usage"]);
+    Some(Usage { plan: None, five_hour, seven_day, models, extra })
 }
 
 fn limit(percent: &Value, resets_at: &Value) -> Option<Limit> {
@@ -196,11 +219,20 @@ fn extra_usage(node: &Value) -> Option<ExtraUsage> {
 /// 초기화 시각은 RFC 3339 문자열이나 epoch 숫자(1e10보다 작으면 초, 아니면 ms)로 온다.
 fn reset_time(value: &Value) -> Option<i64> {
     if let Some(text) = value.as_str() {
-        return OffsetDateTime::parse(text, &Rfc3339).ok().map(epoch_ms);
+        return parse_time(text);
     }
     let number = value.as_f64()?;
     let ms = if number < 1e10 { number * 1000.0 } else { number };
     Some(ms as i64)
+}
+
+/// RFC 3339 시각을 epoch ms로 바꾼다.
+pub fn parse_time(text: &str) -> Option<i64> {
+    OffsetDateTime::parse(text, &Rfc3339).ok().map(epoch_ms)
+}
+
+pub fn now_ms() -> i64 {
+    epoch_ms(OffsetDateTime::now_utc())
 }
 
 fn epoch_ms(time: OffsetDateTime) -> i64 {
@@ -244,6 +276,7 @@ mod tests {
         assert_eq!(
             usage,
             Usage {
+                plan: None,
                 five_hour: Some(limit_of(42.0, Some(NOW_MS + 134 * MINUTE))),
                 seven_day: Some(limit_of(38.0, Some(NOW_MS + 30 * MINUTE))),
                 models: vec![
@@ -263,6 +296,7 @@ mod tests {
     #[test]
     fn missing_null_and_malformed_fields_are_left_out() {
         let only_week = Usage {
+            plan: None,
             five_hour: None,
             seven_day: Some(limit_of(7.0, None)),
             models: vec![],
@@ -352,6 +386,18 @@ mod tests {
         for text in ["", "{ broken", "{}", "[]"] {
             assert_eq!(access_token(text, now()), None);
         }
+    }
+
+    #[test]
+    fn plan_names_come_from_the_credentials() {
+        let name = |oauth: Value| plan(&json!({ "claudeAiOauth": oauth }).to_string());
+        let max = |tier: &str| name(json!({ "subscriptionType": "max", "rateLimitTier": tier }));
+        assert_eq!(name(json!({ "subscriptionType": "pro" })).as_deref(), Some("Pro"));
+        assert_eq!(max("default_claude_max_5x").as_deref(), Some("Max"));
+        assert_eq!(max("default_claude_max_20x").as_deref(), Some("Ultra"));
+        assert_eq!(name(json!({ "subscriptionType": "new" })).as_deref(), Some("new"));
+        assert_eq!(name(json!({})), None);
+        assert_eq!(plan("{ broken"), None);
     }
 
     #[test]
