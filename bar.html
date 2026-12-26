@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Claude Bar</title>
+    <link rel="stylesheet" href="/src/bar.css" />
+  </head>
+  <body>
+    <main id="bar">
+      <svg id="logo" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M8 1.2v13.6M1.2 8h13.6M4.6 2.1l6.8 11.8M11.4 2.1 4.6 13.9M2.1 4.6l11.8 6.8M13.9 4.6 2.1 11.4" />
+      </svg>
+      <section id="five-hour" class="limit" hidden>
+        <p>5시간 <b class="percent"></b><span class="reset"></span></p>
+        <div class="meter"><div class="fill"></div></div>
+      </section>
+      <section id="seven-day" class="limit" hidden>
+        <p>주간 <b class="percent"></b><span class="reset"></span></p>
+        <div class="meter"><div class="fill"></div></div>
+      </section>
+    </main>
+    <script type="module" src="/src/bar.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "막대 화면은 Rust가 보내는 이벤트를 듣기만 한다.",
+  "windows": ["bar"],
+  "permissions": ["core:event:allow-listen"]
+}

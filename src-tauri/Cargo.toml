@@ -1,0 +1,26 @@
+[package]
+name = "claude-bar"
+version = "0.1.0"
+description = "Claude usage bar for the Windows taskbar"
+edition = "2021"
+# 설치된 Rust로 빌드되는 의존성만 고르게 한다.
+rust-version = "1.94"
+resolver = "3"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Registry",
+    "Win32_UI_Accessibility",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
