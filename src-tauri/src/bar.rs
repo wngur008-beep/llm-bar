@@ -19,9 +19,9 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 
 use crate::menu;
 use crate::placement::Rect;
+use crate::poller::{Latest, Poller};
 use crate::settings::SettingsStore;
 use crate::taskbar::{self, under_taskbar, window_rect, Taskbar};
-use crate::usage::{self, Usage};
 
 const TIMER_ID: usize = 1;
 /// 작업표시줄을 확인하는 간격. Pane의 spawn_taskbar_keeper와 같다.
@@ -33,13 +33,19 @@ const WM_SET_WIDTH: u32 = WM_APP + 1;
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BarState {
-    usage: Usage,
+    #[serde(flatten)]
+    latest: Latest,
     light_taskbar: bool,
 }
 
 #[tauri::command]
-pub fn bar_state() -> BarState {
-    BarState { usage: usage::current(), light_taskbar: taskbar::is_light() }
+pub fn bar_state(app: AppHandle) -> BarState {
+    BarState { latest: app.state::<Poller>().latest(), light_taskbar: taskbar::is_light() }
+}
+
+/// 바뀐 상태를 화면에 보낸다.
+pub fn push_state(app: &AppHandle) {
+    let _ = app.emit("bar-state", bar_state(app.clone()));
 }
 
 #[tauri::command]
@@ -227,13 +233,7 @@ impl Bar {
     unsafe fn release(&self, hwnd: HWND) {
         let Some(press) = self.press.take() else { return };
         let _ = ReleaseCapture();
-        if !press.moved {
-            // 1단계 임시 동작: 클릭하면 다음 가짜 값으로 넘어간다.
-            usage::next_sample();
-            self.push_state();
-            return;
-        }
-        if self.settings().get().locked {
+        if !press.moved || self.settings().get().locked {
             return;
         }
         if let (Some(taskbar), Some(rect)) = (Taskbar::find(), window_rect(hwnd)) {
@@ -259,11 +259,7 @@ impl Bar {
     fn follow_theme(&self) {
         let light = taskbar::is_light();
         if self.light.replace(light) != light {
-            self.push_state();
+            push_state(&self.app);
         }
-    }
-
-    fn push_state(&self) {
-        let _ = self.app.emit("bar-state", bar_state());
     }
 }

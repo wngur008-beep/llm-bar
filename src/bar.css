@@ -54,10 +54,18 @@ body {
   stroke-linecap: round;
 }
 
-.limit + .limit {
+.limit:not([hidden]) ~ :is(.limit, #notice) {
   margin-left: 12px;
   padding-left: 12px;
   border-left: 1px solid var(--track);
+}
+
+.stale .limit {
+  opacity: 0.5;
+}
+
+#notice {
+  white-space: pre;
 }
 
 .percent {

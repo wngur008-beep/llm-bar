@@ -4,6 +4,7 @@
 mod bar;
 mod menu;
 mod placement;
+mod poller;
 mod settings;
 mod taskbar;
 mod usage;
@@ -18,6 +19,7 @@ fn main() {
         .setup(|app| {
             let path = app.path().app_config_dir()?.join("settings.json");
             app.manage(SettingsStore::load(path));
+            poller::start(app.handle());
             let window = app.get_webview_window("bar").ok_or("막대 창이 없습니다")?;
             bar::attach(&window)
         })

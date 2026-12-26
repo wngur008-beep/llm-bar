@@ -8,11 +8,15 @@ interface Limit {
 }
 
 interface BarState {
-  usage: { fiveHour: Limit | null; sevenDay: Limit | null };
+  /** 마지막으로 조회에 성공한 값. */
+  usage: { fiveHour: Limit | null; sevenDay: Limit | null } | null;
+  /** 마지막 조회가 실패한 이유. */
+  problem: "signIn" | "failed" | null;
   lightTaskbar: boolean;
 }
 
 const bar = document.getElementById("bar")!;
+const notice = document.getElementById("notice")!;
 let state: BarState | undefined;
 let sentWidth = 0;
 
@@ -41,11 +45,22 @@ function renderLimit(id: string, limit: Limit | null) {
   reset.textContent = limit.resetsAt === null ? "" : timeLeft(limit.resetsAt);
 }
 
+/** 값 옆에 붙이는 안내. 보여 줄 값이 없으면 안내만 나온다. */
+function noticeText({ usage, problem }: BarState): string {
+  if (problem === null) return usage ? "" : "불러오는 중…";
+  if (problem === "failed") return usage ? "오래된 값" : "사용량을 가져오지 못했습니다";
+  const hint = "Claude Code를 한 번 실행해 주세요";
+  return usage ? `오래된 값\n${hint}` : hint;
+}
+
 function render() {
   if (!state) return;
   document.documentElement.dataset.theme = state.lightTaskbar ? "light" : "dark";
-  renderLimit("five-hour", state.usage.fiveHour);
-  renderLimit("seven-day", state.usage.sevenDay);
+  bar.classList.toggle("stale", state.problem !== null);
+  renderLimit("five-hour", state.usage?.fiveHour ?? null);
+  renderLimit("seven-day", state.usage?.sevenDay ?? null);
+  notice.textContent = noticeText(state);
+  notice.hidden = notice.textContent === "";
   fitWindow();
 }
 
@@ -61,7 +76,9 @@ await listen<BarState>("bar-state", (event) => {
   state = event.payload;
   render();
 });
-state = await invoke<BarState>("bar_state");
+// 기다리는 사이에 이벤트가 먼저 왔으면 그쪽이 최신이다.
+const initial = await invoke<BarState>("bar_state");
+state ??= initial;
 render();
 
 setInterval(render, 10_000);
