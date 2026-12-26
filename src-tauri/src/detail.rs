@@ -8,13 +8,10 @@ use std::thread;
 
 use tauri::window::Color;
 use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder, WindowEvent};
-use windows::core::w;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     GetForegroundWindow, SetForegroundWindow, SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER,
-    SW_SHOWNORMAL,
 };
 
 use crate::placement::popup_origin;
@@ -39,12 +36,15 @@ pub fn toggle(app: &AppHandle) {
     });
 }
 
+/// 화면이 그려지기 전에 흰 바탕이 번쩍이지 않게 하는 창 바탕색. detail.css의 바탕색과 같다.
+pub fn background() -> Color {
+    if taskbar::is_light() { Color(249, 249, 249, 255) } else { Color(44, 44, 44, 255) }
+}
+
 fn open(app: &AppHandle) -> tauri::Result<()> {
     let windows = &app.config().app.windows;
     let config = windows.iter().find(|w| w.label == LABEL).ok_or(tauri::Error::WindowNotFound)?;
-    // 화면이 그려지기 전에 흰 바탕이 번쩍이지 않게 한다. detail.css의 바탕색과 같다.
-    let background = if taskbar::is_light() { Color(249, 249, 249, 255) } else { Color(44, 44, 44, 255) };
-    let window = WebviewWindowBuilder::from_config(app, config)?.background_color(background).build()?;
+    let window = WebviewWindowBuilder::from_config(app, config)?.background_color(background()).build()?;
     let opened = window.clone();
     window.on_window_event(move |event| {
         // 바깥을 누르면 닫는다. 창을 만드는 동안 웹뷰가 포커스를 잡았다 놓으면 보이기도 전에
@@ -59,6 +59,13 @@ fn open(app: &AppHandle) -> tauri::Result<()> {
 /// 화면이 잰 내용 크기(물리 픽셀)에 맞춰 막대 위에 띄운다.
 #[tauri::command]
 pub fn show_detail(window: WebviewWindow, width: i32, height: i32) -> tauri::Result<()> {
+    place(&window, width, height)?;
+    window.show()?;
+    window.set_focus()
+}
+
+/// 내용 크기가 `width` x `height`(물리 픽셀)가 되게 막대 위에 놓는다.
+pub fn place(window: &WebviewWindow, width: i32, height: i32) -> tauri::Result<()> {
     let bar = window.get_webview_window("bar").ok_or(tauri::Error::WindowNotFound)?.hwnd()?;
     if let (Some(rect), Some(monitor)) = (window_rect(bar), primary_monitor()) {
         let (left, top) = popup_origin(rect, monitor, (width, height), unsafe { GetDpiForWindow(bar) });
@@ -77,8 +84,7 @@ pub fn show_detail(window: WebviewWindow, width: i32, height: i32) -> tauri::Res
             )
         };
     }
-    window.show()?;
-    window.set_focus()
+    Ok(())
 }
 
 #[tauri::command]
@@ -89,11 +95,4 @@ pub fn close_detail(window: WebviewWindow) {
         let _ = unsafe { SetForegroundWindow(previous) };
     }
     let _ = window.destroy();
-}
-
-/// 받아 둔 한도 초기화는 claude.ai에서만 쓸 수 있어서 그 화면을 기본 브라우저로 연다.
-#[tauri::command]
-pub fn open_usage_page() {
-    let page = w!("https://claude.ai/settings/usage");
-    unsafe { ShellExecuteW(None, w!("open"), page, None, None, SW_SHOWNORMAL) };
 }

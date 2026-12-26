@@ -7,6 +7,7 @@ mod detail;
 mod menu;
 mod placement;
 mod poller;
+mod reset;
 mod settings;
 mod taskbar;
 mod usage;
@@ -25,8 +26,8 @@ fn main() {
             cost::cost,
             detail::show_detail,
             detail::close_detail,
-            detail::open_usage_page,
             poller::refresh,
+            reset::open_reset,
         ])
         .on_menu_event(menu::on_event)
         .setup(|app| {
