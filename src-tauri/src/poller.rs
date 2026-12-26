@@ -18,6 +18,8 @@ const MIN_GAP: Duration = Duration::from_secs(30);
 const RATE_LIMIT_WAIT: Duration = Duration::from_secs(5 * 60);
 /// 그 밖의 이유로 실패했을 때.
 const RETRY_WAIT: Duration = Duration::from_secs(60);
+/// 로그인이 아예 풀렸으면 갱신해도 소용없으니 Claude Code를 자주 실행하지 않는다.
+const RENEW_GAP: Duration = Duration::from_secs(10 * 60);
 /// 절전 중에는 대기 시간이 흐르지 않는다. 깨어난 뒤 바로 알아채도록 나눠서 기다린다.
 const CLOCK_CHECK: Duration = Duration::from_secs(10);
 
@@ -102,10 +104,22 @@ pub fn start(app: &AppHandle) {
     thread::spawn(move || run(&app, &received));
 }
 
+fn may_renew(last: Option<Instant>, now: Instant) -> bool {
+    last.is_none_or(|last| now - last >= RENEW_GAP)
+}
+
 fn run(app: &AppHandle, received: &Receiver<()>) {
     let client = usage::client();
+    let mut renewed = None;
     loop {
-        let result = usage::fetch(&client);
+        let mut result = usage::fetch(&client);
+        if result == Err(FetchError::SignIn) && may_renew(renewed, Instant::now()) {
+            renewed = Some(Instant::now());
+            match usage::renew_sign_in() {
+                Ok(()) => result = usage::fetch(&client),
+                Err(e) => eprintln!("로그인을 갱신하지 못했습니다: {e}"),
+            }
+        }
         if let Err(e) = &result {
             eprintln!("사용량을 조회하지 못했습니다: {e:?}");
         }
@@ -155,6 +169,14 @@ mod tests {
     fn other_failures_are_retried_after_a_minute() {
         assert_eq!(waits(Err(FetchError::SignIn)), (60, 30));
         assert_eq!(waits(Err(FetchError::Failed("offline".into()))), (60, 30));
+    }
+
+    #[test]
+    fn the_sign_in_is_renewed_at_most_every_ten_minutes() {
+        let last = Instant::now();
+        assert!(may_renew(None, last));
+        assert!(!may_renew(Some(last), last + Duration::from_secs(599)));
+        assert!(may_renew(Some(last), last + Duration::from_secs(600)));
     }
 
     #[test]

@@ -3,8 +3,11 @@
 //!
 //! 인증 파일은 읽기만 한다. 토큰은 요청 헤더에만 쓰고 이 파일 밖으로 내보내지 않는다.
 
+use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
-use std::time::Duration;
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde_json::Value;
@@ -16,6 +19,9 @@ use ureq::Agent;
 const USAGE_URL: &str = "https://api.anthropic.com/api/oauth/usage";
 const USER_AGENT: &str = concat!("claude-bar/", env!("CARGO_PKG_VERSION"));
 const DAY_SECS: u64 = 24 * 60 * 60;
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+/// 갱신 도중에 끊으면 로그인이 풀릴 수 있어서, 보통 몇 초면 끝나지만 넉넉히 기다린다.
+const RENEW_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// 응답에 없는 항목은 비워 두고 화면에서 숨긴다.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -96,6 +102,30 @@ pub fn fetch(client: &Agent) -> Result<Usage, FetchError> {
     let retry_after = response.headers().get("retry-after").and_then(|v| v.to_str().ok());
     let usage = read_response(response.status().as_u16(), retry_after, &body, now)?;
     Ok(Usage { plan: plan(&credentials), ..usage })
+}
+
+/// Claude Code를 창 없이 잠깐 실행해서 만료된 토큰을 스스로 갱신하게 한다.
+/// `/usage`는 모델을 부르지 않는 내장 명령이라 사용량을 쓰지 않는다.
+pub fn renew_sign_in() -> Result<(), String> {
+    let dir = config_dir().ok_or("설정 폴더를 찾지 못했습니다")?;
+    let mut claude = Command::new("claude")
+        .args(["-p", "/usage", "--safe-mode", "--no-session-persistence"])
+        .current_dir(dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    let started = Instant::now();
+    while claude.try_wait().map_err(|e| e.to_string())?.is_none() {
+        if started.elapsed() > RENEW_TIMEOUT {
+            let _ = claude.kill();
+            return Err("Claude Code가 끝나지 않습니다".into());
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    Ok(())
 }
 
 /// Claude Code가 인증 파일과 대화 기록을 두는 폴더.
