@@ -14,11 +14,11 @@ const bar = document.getElementById("bar")!;
 const notice = document.getElementById("notice")!;
 let sentWidth = 0;
 
-function renderLimit(id: string, limit: Limit | null, period: number) {
+function renderLimit(id: string, limit: Limit | null, period: number, showRemaining: boolean) {
   const root = document.getElementById(id)!;
   root.hidden = limit === null;
   if (limit === null) return;
-  drawMeter(root, limit, period);
+  drawMeter(root, limit, period, showRemaining);
   const reset = root.querySelector<HTMLElement>(".reset")!;
   reset.hidden = limit.resetsAt === null;
   reset.textContent = limit.resetsAt === null ? "" : timeLeft(limit.resetsAt);
@@ -26,8 +26,8 @@ function renderLimit(id: string, limit: Limit | null, period: number) {
 
 function render(state: BarState) {
   bar.classList.toggle("stale", state.problem !== null);
-  renderLimit("five-hour", state.usage?.fiveHour ?? null, FIVE_HOURS);
-  renderLimit("seven-day", state.usage?.sevenDay ?? null, WEEK);
+  renderLimit("five-hour", state.usage?.fiveHour ?? null, FIVE_HOURS, state.showRemaining);
+  renderLimit("seven-day", state.usage?.sevenDay ?? null, WEEK, state.showRemaining);
   notice.textContent = noticeText(state);
   notice.hidden = notice.textContent === "";
   fitWindow();

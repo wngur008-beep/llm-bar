@@ -50,7 +50,8 @@ function when(time: number): string {
 function paceText(usedPercent: number, ideal: number): string {
   const gap = Math.round(usedPercent) - Math.round(ideal);
   const verdict = gap > 0 ? ` (${gap}%p 초과)` : gap < 0 ? ` (${-gap}%p 여유)` : "";
-  return `지금 ${Math.round(ideal)}%${verdict}`;
+  const shown = Math.round(ideal);
+  return `지금 ${current.showRemaining ? 100 - shown : shown}%${verdict}`;
 }
 
 function costText(value: number | null | undefined): string | null {
@@ -62,7 +63,8 @@ function costText(value: number | null | undefined): string | null {
 function limitSection(title: string, limit: Limit, period: number, spent: string | null) {
   const root = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
   root.querySelector(".title")!.textContent = title;
-  drawMeter(root, limit, period);
+  drawMeter(root, limit, period, current.showRemaining);
+  if (current.showRemaining) root.querySelector(".ideal dt")!.textContent = "적정 남은 양";
 
   const { usedPercent, resetsAt } = limit;
   const row = (name: string, value: string | null) => {

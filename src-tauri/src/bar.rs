@@ -37,11 +37,16 @@ pub struct BarState {
     #[serde(flatten)]
     latest: Latest,
     light_taskbar: bool,
+    show_remaining: bool,
 }
 
 #[tauri::command]
 pub fn bar_state(app: AppHandle) -> BarState {
-    BarState { latest: app.state::<Poller>().latest(), light_taskbar: taskbar::is_light() }
+    BarState {
+        latest: app.state::<Poller>().latest(),
+        light_taskbar: taskbar::is_light(),
+        show_remaining: app.state::<SettingsStore>().get().show_remaining,
+    }
 }
 
 /// 바뀐 상태를 화면에 보낸다.
@@ -177,13 +182,15 @@ impl Bar {
     /// 작업표시줄이 보이면 그 위에 막대를 맞춰 두고, 숨으면 같이 숨긴다.
     unsafe fn sync(&self, hwnd: HWND) {
         let width = self.width.get();
-        let Some(taskbar) = Taskbar::find().filter(|t| width > 0 && t.is_shown()) else {
+        let settings = self.settings().get();
+        let wanted = width > 0 && !settings.hidden;
+        let Some(taskbar) = Taskbar::find().filter(|t| wanted && t.is_shown()) else {
             let _ = ShowWindow(hwnd, SW_HIDE);
             return;
         };
         // 끄는 동안의 위치는 drag가 정한다.
         if !self.press.get().is_some_and(|p| p.moved) {
-            let left = taskbar.track().left_at(self.settings().get().position, width);
+            let left = taskbar.track().left_at(settings.position, width);
             let target = Rect { left, right: left + width, ..taskbar.rect };
             if window_rect(hwnd) != Some(target) || !IsWindowVisible(hwnd).as_bool() {
                 let _ = SetWindowPos(

@@ -9,9 +9,9 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 
 use crate::bar;
+use crate::settings::SettingsStore;
 use crate::usage::{self, FetchError, Usage};
 
-const INTERVAL: Duration = Duration::from_secs(5 * 60);
 /// 수동 새로고침을 연달아 눌러도 조회 사이에 두는 간격.
 const MIN_GAP: Duration = Duration::from_secs(30);
 /// 요청이 제한됐는데 서버가 대기 시간을 알려 주지 않았을 때.
@@ -59,9 +59,9 @@ struct Schedule {
 }
 
 impl Schedule {
-    fn after(result: &Result<Usage, FetchError>, now: Instant) -> Self {
+    fn after(result: &Result<Usage, FetchError>, interval: Duration, now: Instant) -> Self {
         let (wait, gap) = match result {
-            Ok(_) => (INTERVAL, MIN_GAP),
+            Ok(_) => (interval, MIN_GAP),
             Err(FetchError::RateLimited(told)) => {
                 let wait = told.unwrap_or(RATE_LIMIT_WAIT).max(MIN_GAP);
                 (wait, wait)
@@ -123,7 +123,7 @@ fn run(app: &AppHandle, received: &Receiver<()>) {
         if let Err(e) = &result {
             eprintln!("사용량을 조회하지 못했습니다: {e:?}");
         }
-        let mut schedule = Schedule::after(&result, Instant::now());
+        let mut schedule = Schedule::after(&result, app.state::<SettingsStore>().get().interval(), Instant::now());
         app.state::<Poller>().latest.lock().unwrap().record(result, usage::now_ms());
         bar::push_state(app);
 
@@ -146,15 +146,15 @@ mod tests {
     /// 조회가 끝난 뒤 다음 조회까지의 초: (그냥 두면, 바로 새로고침을 누르면).
     fn waits(result: Result<Usage, FetchError>) -> (u64, u64) {
         let now = Instant::now();
-        let mut schedule = Schedule::after(&result, now);
+        let mut schedule = Schedule::after(&result, Duration::from_secs(720), now);
         let regular = (schedule.next - now).as_secs();
         schedule.refresh();
         (regular, (schedule.next - now).as_secs())
     }
 
     #[test]
-    fn polls_every_five_minutes_and_refreshes_at_most_every_thirty_seconds() {
-        assert_eq!(waits(Ok(usage())), (300, 30));
+    fn polls_at_the_chosen_interval_and_refreshes_at_most_every_thirty_seconds() {
+        assert_eq!(waits(Ok(usage())), (720, 30));
     }
 
     #[test]

@@ -46,6 +46,21 @@
         "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --host-resolver-rules=\"MAP * ~NOTFOUND, EXCLUDE localhost\""
       },
       {
+        "label": "options",
+        "create": false,
+        "url": "options.html",
+        "title": "Claude Bar 설정",
+        "width": 380,
+        "height": 152,
+        "center": true,
+        "visible": false,
+        "focus": false,
+        "resizable": false,
+        "maximizable": false,
+        "dragDropEnabled": false,
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --host-resolver-rules=\"MAP * ~NOTFOUND, EXCLUDE localhost\""
+      },
+      {
         "label": "reset",
         "create": false,
         "url": "https://claude.ai/settings/usage",

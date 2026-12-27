@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Claude Bar 설정</title>
+    <link rel="stylesheet" href="/src/theme.css" />
+    <link rel="stylesheet" href="/src/options.css" />
+  </head>
+  <body>
+    <form id="options">
+      <label for="interval">갱신 주기</label>
+      <div class="slider">
+        <input id="interval" type="range" min="1" max="30" />
+        <output id="minutes" for="interval"></output>
+      </div>
+      <label for="show">퍼센트 표시</label>
+      <select id="show">
+        <option value="used">사용한 양</option>
+        <option value="remaining">남은 양</option>
+      </select>
+      <label for="autostart">Windows 시작 시 자동 실행</label>
+      <input id="autostart" type="checkbox" />
+    </form>
+    <script type="module" src="/src/options.ts"></script>
+  </body>
+</html>

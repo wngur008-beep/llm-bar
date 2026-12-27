@@ -3,21 +3,42 @@
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct Settings {
     /// 막대의 가로 위치. 0.0은 작업표시줄 왼쪽 끝, 1.0은 알림 영역 바로 왼쪽.
     pub position: f64,
     /// 켜면 막대를 끌어 옮길 수 없다.
     pub locked: bool,
+    /// 켜면 막대를 띄우지 않는다. 트레이 메뉴에서 다시 켤 수 있다.
+    pub hidden: bool,
+    pub interval_minutes: u32,
+    /// 켜면 사용한 양 대신 남은 양을 보여 준다.
+    pub show_remaining: bool,
+    pub autostart: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { position: 1.0, locked: false }
+        Self {
+            position: 1.0,
+            locked: false,
+            hidden: false,
+            interval_minutes: 5,
+            show_remaining: false,
+            autostart: false,
+        }
+    }
+}
+
+impl Settings {
+    /// 파일을 직접 고쳐 범위를 벗어난 값이 있어도 1~30분을 지킨다.
+    pub fn interval(&self) -> Duration {
+        Duration::from_secs(u64::from(self.interval_minutes.clamp(1, 30)) * 60)
     }
 }
 
@@ -75,9 +96,27 @@ mod tests {
         SettingsStore::load(path.clone()).update(|s| {
             s.position = 0.25;
             s.locked = true;
+            s.interval_minutes = 12;
+            s.show_remaining = true;
         });
-        assert_eq!(SettingsStore::load(path.clone()).get(), Settings { position: 0.25, locked: true });
+        let expected = Settings {
+            position: 0.25,
+            locked: true,
+            interval_minutes: 12,
+            show_remaining: true,
+            ..Default::default()
+        };
+        assert_eq!(SettingsStore::load(path.clone()).get(), expected);
         let _ = fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn the_interval_stays_between_one_and_thirty_minutes() {
+        let seconds = |interval_minutes| {
+            Settings { interval_minutes, ..Default::default() }.interval().as_secs()
+        };
+        assert_eq!(Settings::default().interval().as_secs(), 300);
+        assert_eq!([0, 1, 30, 31, u32::MAX].map(seconds), [60, 60, 1800, 1800, 1800]);
     }
 
     #[test]

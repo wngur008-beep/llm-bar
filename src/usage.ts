@@ -23,6 +23,8 @@ export interface BarState {
   /** `usage`를 받은 시각(epoch ms). */
   updatedAt: number | null;
   lightTaskbar: boolean;
+  /** 사용한 양 대신 남은 양을 보여 준다. */
+  showRemaining: boolean;
 }
 
 export const MINUTE = 60_000;
@@ -44,17 +46,25 @@ export function pace(resetsAt: number, period: number): number {
   return Math.min(100, Math.max(0, elapsed * 100));
 }
 
-/** 퍼센트, 진행 막대, 적정 사용량 선을 그린다. */
-export function drawMeter(root: HTMLElement, { usedPercent, resetsAt }: Limit, period: number) {
+/** 퍼센트, 진행 막대, 적정 사용량 선을 그린다. 색은 언제나 사용한 양으로 정한다. */
+export function drawMeter(
+  root: HTMLElement,
+  { usedPercent, resetsAt }: Limit,
+  period: number,
+  showRemaining: boolean,
+) {
   // 색 기준은 화면에 보이는 숫자와 같은 값을 쓴다.
   const percent = Math.round(usedPercent);
+  const left = Math.max(0, 100 - percent);
   root.dataset.level = percent >= 90 ? "high" : percent >= 70 ? "warn" : "normal";
-  root.querySelector(".percent")!.textContent = `${percent}%`;
-  root.querySelector<HTMLElement>(".fill")!.style.width = `${Math.min(percent, 100)}%`;
+  root.querySelector(".percent")!.textContent = showRemaining ? `${left}% 남음` : `${percent}%`;
+  root.querySelector<HTMLElement>(".fill")!.style.width = `${showRemaining ? left : Math.min(percent, 100)}%`;
 
   const line = root.querySelector<HTMLElement>(".pace")!;
   line.hidden = resetsAt === null;
-  if (resetsAt !== null) line.style.left = `${pace(resetsAt, period)}%`;
+  if (resetsAt === null) return;
+  const ideal = pace(resetsAt, period);
+  line.style.left = `${showRemaining ? 100 - ideal : ideal}%`;
 }
 
 /** 값 옆에 붙이는 안내. 보여 줄 값이 없으면 안내만 나온다. */
