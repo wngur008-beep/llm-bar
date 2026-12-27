@@ -48,7 +48,14 @@ fn main() {
         .on_menu_event(menu::on_event)
         .setup(|app| {
             let path = app.path().app_config_dir()?.join("settings.json");
-            app.manage(SettingsStore::load(path));
+            let settings = SettingsStore::load(path);
+            // 설치하거나 옮겨서 실행 파일의 경로가 달라졌을 수 있다.
+            if settings.get().autostart {
+                if let Err(e) = autostart::set(true) {
+                    eprintln!("자동 시작을 등록하지 못했습니다: {e}");
+                }
+            }
+            app.manage(settings);
             app.manage(Mutex::new(CostLog::default()));
             poller::start(app.handle());
             menu::add_tray(app.handle())?;

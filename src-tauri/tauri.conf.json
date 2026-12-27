@@ -78,6 +78,8 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "resources": { "../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md" },
+    "windows": { "nsis": { "languages": ["Korean"] } },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
