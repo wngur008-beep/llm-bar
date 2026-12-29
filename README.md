@@ -1,4 +1,4 @@
-# Claude Bar
+# LLM Bar
 
 Windows 11 작업표시줄 위에 Claude 사용량을 보여 주는 가벼운 상태바입니다.
 
@@ -16,10 +16,10 @@ Anthropic이 만들거나 보증하는 앱이 아닙니다. 개인용으로 만�
 
 ## 설치와 실행
 
-`src-tauri\target\release\bundle\nsis\Claude Bar_0.1.0_x64-setup.exe`를 실행합니다. 관리자 권한은 필요 없습니다.
+`src-tauri\target\release\bundle\nsis\LLM Bar_0.1.0_x64-setup.exe`를 실행합니다. 관리자 권한은 필요 없습니다.
 서명하지 않은 파일이라 Windows가 "Windows의 PC 보호" 창을 띄울 수 있습니다.
 
-지울 때는 Windows 설정의 "설치된 앱"에서 Claude Bar를 제거합니다.
+지울 때는 Windows 설정의 "설치된 앱"에서 LLM Bar를 제거합니다.
 
 ## 쓰는 법
 

@@ -34,7 +34,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 /// 막대가 숨어 있어도 앱을 다룰 수 있게 한다.
 pub fn add_tray(app: &AppHandle) -> tauri::Result<()> {
     let icon = app.default_window_icon().cloned().ok_or(tauri::Error::WindowNotFound)?;
-    TrayIconBuilder::with_id(TRAY).icon(icon).tooltip("Claude Bar").menu(&build(app)?).build(app)?;
+    TrayIconBuilder::with_id(TRAY).icon(icon).tooltip("LLM Bar").menu(&build(app)?).build(app)?;
     Ok(())
 }
 

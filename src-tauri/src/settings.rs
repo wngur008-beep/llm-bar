@@ -85,7 +85,7 @@ mod tests {
     use super::*;
 
     fn temp_file(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("claude-bar-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("llm-bar-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         dir.join("settings.json")
     }

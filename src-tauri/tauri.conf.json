@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Claude Bar",
+  "productName": "LLM Bar",
   "version": "0.1.0",
   "identifier": "local.claude-bar",
   "build": {
@@ -14,7 +14,7 @@
       {
         "label": "bar",
         "url": "bar.html",
-        "title": "Claude Bar",
+        "title": "LLM Bar",
         "width": 320,
         "height": 48,
         "visible": false,
@@ -49,7 +49,7 @@
         "label": "options",
         "create": false,
         "url": "options.html",
-        "title": "Claude Bar 설정",
+        "title": "LLM Bar 설정",
         "width": 380,
         "height": 152,
         "center": true,

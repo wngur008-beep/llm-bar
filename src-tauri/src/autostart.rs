@@ -8,7 +8,7 @@ use windows::Win32::System::Registry::{
 
 const RUN_KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 /// 설치 파일이 앱을 지울 때 함께 지우도록 productName과 같은 이름을 쓴다.
-const VALUE: PCWSTR = w!("Claude Bar");
+const VALUE: PCWSTR = w!("LLM Bar");
 
 pub fn set(on: bool) -> Result<(), String> {
     let result = if on {

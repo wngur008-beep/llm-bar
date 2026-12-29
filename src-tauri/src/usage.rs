@@ -17,7 +17,7 @@ use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 use ureq::Agent;
 
 const USAGE_URL: &str = "https://api.anthropic.com/api/oauth/usage";
-const USER_AGENT: &str = concat!("claude-bar/", env!("CARGO_PKG_VERSION"));
+const USER_AGENT: &str = concat!("llm-bar/", env!("CARGO_PKG_VERSION"));
 const DAY_SECS: u64 = 24 * 60 * 60;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// 갱신 도중에 끊으면 로그인이 풀릴 수 있어서, 보통 몇 초면 끝나지만 넉넉히 기다린다.

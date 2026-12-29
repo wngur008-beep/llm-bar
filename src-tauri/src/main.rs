@@ -63,5 +63,5 @@ fn main() {
             bar::attach(&window)
         })
         .run(tauri::generate_context!())
-        .expect("Claude Bar를 실행하지 못했습니다");
+        .expect("LLM Bar를 실행하지 못했습니다");
 }

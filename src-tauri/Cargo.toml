@@ -1,5 +1,5 @@
 [package]
-name = "claude-bar"
+name = "llm-bar"
 version = "0.1.0"
 description = "Claude usage bar for the Windows taskbar"
 edition = "2021"
