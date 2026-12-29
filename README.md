@@ -19,7 +19,7 @@ Anthropic이나 OpenAI가 만들거나 보증하는 앱이 아닙니다. 개인�
 
 ## 설치와 실행
 
-`src-tauri\target\release\bundle\nsis\LLM Bar_0.1.0_x64-setup.exe`를 실행합니다. 관리자 권한은 필요 없습니다.
+[개발과 빌드](#개발과-빌드)대로 만든 `src-tauri\target\release\bundle\nsis\LLM Bar_0.1.0_x64-setup.exe`를 실행합니다. 관리자 권한은 필요 없습니다.
 서명하지 않은 파일이라 Windows가 "Windows의 PC 보호" 창을 띄울 수 있습니다.
 
 지울 때는 Windows 설정의 "설치된 앱"에서 LLM Bar를 제거합니다.
@@ -95,7 +95,7 @@ ChatGPT 조회를 실제로 해 보려면 `cargo test -- --ignored`를 씁니다
 - 시작 메뉴 같은 Windows 화면이 막대를 잠시 가릴 수 있습니다.
 - WebView2를 쓰므로 메모리를 약 170MB 씁니다.
 
-## 라이선스 고지
+## 라이선스
 
-일부 코드는 [Pane](https://github.com/ItsJazii/pane)(MIT)에서 옮겨 왔습니다. 전문은
+[MIT](LICENSE)입니다. 일부 코드는 [Pane](https://github.com/ItsJazii/pane)(MIT)에서 옮겨 왔습니다. 전문은
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)에 있습니다.
