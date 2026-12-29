@@ -18,6 +18,8 @@ export interface Latest {
     sevenDay: Limit | null;
     models: { model: string; limit: Limit }[];
     extra: { used: number; monthlyLimit: number | null; currency: string } | null;
+    /** 받아 둔 한도 초기화. 알 수 없으면 null(Claude는 늘 null). */
+    resets: { count: number; expiresAt: number | null } | null;
   } | null;
   /** 마지막 조회가 실패한 이유. */
   problem: "signIn" | "failed" | null;

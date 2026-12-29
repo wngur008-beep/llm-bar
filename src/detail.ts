@@ -89,6 +89,12 @@ function extraText(usage: Latest["usage"]): string {
   return `추가 사용량 ${money.format(used)}${limit}`;
 }
 
+function resetsText({ count, expiresAt }: { count: number; expiresAt: number | null }): string {
+  if (count === 0) return "없음";
+  if (expiresAt === null) return `${count}개`;
+  return `${count}개 · ${when(expiresAt)}${count === 1 ? "까지" : "부터 만료"}`;
+}
+
 function renderService(
   service: Service,
   latest: Latest | null,
@@ -140,6 +146,9 @@ function render(state: BarState) {
   const spent = { fiveHour: costText(cost?.fiveHour), sevenDay: costText(cost?.sevenDay) };
   renderService("claude", state.claude, spent);
   renderService("chatgpt", state.chatgpt, { fiveHour: null, sevenDay: null });
+  const resets = state.chatgpt?.usage?.resets ?? null;
+  element("resets").hidden = resets === null;
+  element("resets").querySelector("dd")!.textContent = resets && resetsText(resets);
   element("updated").textContent = updatedText(state);
   fitWindow();
 }

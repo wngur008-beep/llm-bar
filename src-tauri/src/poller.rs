@@ -184,7 +184,7 @@ mod tests {
     use super::*;
 
     fn usage() -> Usage {
-        Usage { plan: None, five_hour: None, seven_day: None, models: vec![], extra: None }
+        Usage { plan: None, five_hour: None, seven_day: None, models: vec![], extra: None, resets: None }
     }
 
     /// 조회가 끝난 뒤 다음 조회까지의 초: (그냥 두면, 바로 새로고침을 누르면).

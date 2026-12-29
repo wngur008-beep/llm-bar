@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-use crate::usage::{FetchError, Limit, Usage, CREATE_NO_WINDOW};
+use crate::usage::{BankedResets, FetchError, Limit, Usage, CREATE_NO_WINDOW};
 
 /// 보통 1초면 끝난다. 로그인을 갱신하는 도중에 끊으면 풀릴 수 있어서 넉넉히 기다린다.
 const TIMEOUT: Duration = Duration::from_secs(60);
@@ -58,8 +58,7 @@ fn ask(codex: &mut Child) -> io::Result<Value> {
     for message in [
         json!({ "id": 0, "method": "initialize", "params": { "clientInfo": client } }),
         json!({ "method": "initialized" }),
-        json!({ "id": READ_ID, "method": "account/rateLimits/read",
-                "params": { "excludeResetCreditDetails": true } }),
+        json!({ "id": READ_ID, "method": "account/rateLimits/read", "params": {} }),
     ] {
         writeln!(stdin, "{message}")?;
     }
@@ -95,8 +94,23 @@ fn read_answer(answer: &Value) -> Result<Usage, FetchError> {
             FetchError::Failed(error.to_owned())
         });
     }
-    parse(&answer["result"]["rateLimits"])
-        .ok_or_else(|| FetchError::Failed("응답에 사용량이 없습니다".into()))
+    let result = &answer["result"];
+    let usage = parse(&result["rateLimits"])
+        .ok_or_else(|| FetchError::Failed("응답에 사용량이 없습니다".into()))?;
+    Ok(Usage { resets: banked_resets(&result["rateLimitResetCredits"]), ..usage })
+}
+
+/// 개수만 오고 목록(credits)은 null일 수도 있다. 그때는 만료 시각을 모른다.
+fn banked_resets(node: &Value) -> Option<BankedResets> {
+    let credits = node["credits"].as_array().into_iter().flatten();
+    let expires_at = credits
+        .filter(|credit| credit["status"] == "available")
+        .filter_map(|credit| credit["expiresAt"].as_i64())
+        .min();
+    Some(BankedResets {
+        count: node["availableCount"].as_u64()?,
+        expires_at: expires_at.map(|seconds| seconds * 1000),
+    })
 }
 
 /// 5시간과 주간 한도가 둘 다 없으면 형식이 바뀐 것으로 보고 None을 돌려준다.
@@ -115,7 +129,7 @@ fn parse(limits: &Value) -> Option<Usage> {
         return None;
     }
     let plan = limits["planType"].as_str().map(plan_name);
-    Some(Usage { plan, five_hour, seven_day, models: vec![], extra: None })
+    Some(Usage { plan, five_hour, seven_day, models: vec![], extra: None, resets: None })
 }
 
 /// Codex의 상태 화면과 같은 이름을 쓴다.
@@ -150,15 +164,40 @@ mod tests {
             "primary": window(3.0, 300, Some(1_798_544_520)),
             "secondary": window(41.5, 10_080, None),
             "planType": "team",
-        } } });
+        }, "rateLimitResetCredits": { "availableCount": 0, "credits": [] } } });
         let expected = Usage {
             plan: Some("Business".into()),
             five_hour: Some(Limit { used_percent: 3.0, resets_at: Some(1_798_544_520_000) }),
             seven_day: Some(Limit { used_percent: 41.5, resets_at: None }),
             models: vec![],
             extra: None,
+            resets: Some(BankedResets { count: 0, expires_at: None }),
         };
         assert_eq!(read_answer(&answer), Ok(expected));
+    }
+
+    #[test]
+    fn banked_resets_carry_the_earliest_expiry() {
+        let credit = |status: &str, expires_at: Option<i64>| {
+            json!({ "id": "fake", "status": status, "expiresAt": expires_at })
+        };
+        let read = |credits: Value| {
+            banked_resets(&json!({ "availableCount": 2, "credits": credits })).unwrap()
+        };
+        let resets = |expires_at| BankedResets { count: 2, expires_at };
+        let mixed = json!([
+            credit("available", None),
+            credit("available", Some(1_799_200_000)),
+            credit("available", Some(1_799_100_000)),
+            credit("redeemed", Some(1_799_000_000)),
+        ]);
+        assert_eq!(read(mixed), resets(Some(1_799_100_000_000)));
+        assert_eq!(read(json!([credit("available", None)])), resets(None));
+        assert_eq!(read(json!(null)), resets(None));
+        // 개수를 모르면 "없음"으로 보이지 않게 비워 둔다.
+        for unknown in [json!(null), json!({}), json!({ "availableCount": null, "credits": [] })] {
+            assert_eq!(banked_resets(&unknown), None);
+        }
     }
 
     #[test]
@@ -208,5 +247,6 @@ mod tests {
     fn asks_the_installed_codex() {
         let usage = fetch().unwrap();
         assert!(usage.five_hour.is_some() || usage.seven_day.is_some());
+        assert!(usage.resets.is_some());
     }
 }

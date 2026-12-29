@@ -35,6 +35,8 @@ pub struct Usage {
     /// 모델별 주간 한도.
     pub models: Vec<ModelLimit>,
     pub extra: Option<ExtraUsage>,
+    /// ChatGPT만 알 수 있다. Claude 서버는 이 앱에 알려 주지 않는다.
+    pub resets: Option<BankedResets>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -58,6 +60,15 @@ pub struct ExtraUsage {
     pub used: f64,
     pub monthly_limit: Option<f64>,
     pub currency: String,
+}
+
+/// 받아 두고 아직 쓰지 않은 한도 초기화.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BankedResets {
+    pub count: u64,
+    /// 가장 먼저 만료되는 것의 만료 시각(epoch ms).
+    pub expires_at: Option<i64>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -226,7 +237,7 @@ fn parse(body: &Value) -> Option<Usage> {
     }
 
     let extra = extra_usage(&body["extra_usage"]);
-    Some(Usage { plan: None, five_hour, seven_day, models, extra })
+    Some(Usage { plan: None, five_hour, seven_day, models, extra, resets: None })
 }
 
 fn limit(percent: &Value, resets_at: &Value) -> Option<Limit> {
@@ -320,6 +331,7 @@ mod tests {
                     monthly_limit: Some(50.0),
                     currency: "USD".into(),
                 }),
+                resets: None,
             }
         );
     }
@@ -332,6 +344,7 @@ mod tests {
             seven_day: Some(limit_of(7.0, None)),
             models: vec![],
             extra: None,
+            resets: None,
         };
         let sparse = json!({ "seven_day": { "utilization": 7 } });
         assert_eq!(parse(&sparse).unwrap(), only_week);
