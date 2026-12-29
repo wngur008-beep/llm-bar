@@ -18,8 +18,26 @@ body {
 #detail {
   display: grid;
   gap: 14px;
-  width: 320px;
+  width: max-content;
   padding: 16px;
+}
+
+#services {
+  display: flex;
+}
+
+.service {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  width: 288px;
+}
+
+#chatgpt {
+  box-sizing: content-box;
+  margin-left: 16px;
+  padding-left: 16px;
+  border-left: 1px solid var(--track);
 }
 
 header,
@@ -43,18 +61,18 @@ h2 {
   font-size: 13px;
 }
 
-#plan {
+.plan {
   padding: 1px 8px;
   border-radius: 9px;
   background: var(--button);
 }
 
-#notice {
+.notice {
   color: var(--warn);
   white-space: pre-line;
 }
 
-#limits {
+.limits {
   display: grid;
   gap: 18px;
 }

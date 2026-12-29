@@ -43,7 +43,7 @@ pub fn cost(app: AppHandle) -> Cost {
     if let Some(dir) = usage::config_dir() {
         log.update(&dir.join("projects"), usage::now_ms() - WEEK_MS);
     }
-    let latest = app.state::<Poller>().latest().usage;
+    let latest = app.state::<Poller>().claude.latest().usage;
     let spent = |limit: Option<&Limit>, period: i64| {
         Some(log.dollars_since(limit?.resets_at? - period) * WON_PER_DOLLAR)
     };

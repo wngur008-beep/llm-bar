@@ -34,18 +34,22 @@ const WM_SET_WIDTH: u32 = WM_APP + 1;
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BarState {
-    #[serde(flatten)]
-    latest: Latest,
+    claude: Latest,
+    /// 설정에서 껐으면 None.
+    chatgpt: Option<Latest>,
     light_taskbar: bool,
     show_remaining: bool,
 }
 
 #[tauri::command]
 pub fn bar_state(app: AppHandle) -> BarState {
+    let poller = app.state::<Poller>();
+    let settings = app.state::<SettingsStore>().get();
     BarState {
-        latest: app.state::<Poller>().latest(),
+        claude: poller.claude.latest(),
+        chatgpt: settings.chatgpt.then(|| poller.chatgpt.latest()),
         light_taskbar: taskbar::is_light(),
-        show_remaining: app.state::<SettingsStore>().get().show_remaining,
+        show_remaining: settings.show_remaining,
     }
 }
 

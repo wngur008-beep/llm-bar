@@ -1,5 +1,6 @@
 //! Claude 사용량 조회. 공개 문서로 보장된 API가 아니라서 인증 파일, 요청, 응답 형식에
 //! 기대는 코드를 모두 이 파일에 모았다. Pane(MIT)의 providers/claude.rs에서 옮겼다.
+//! 결과를 담는 형식은 ChatGPT(chatgpt.rs)도 함께 쓴다.
 //!
 //! 인증 파일은 읽기만 한다. 토큰은 요청 헤더에만 쓰고 이 파일 밖으로 내보내지 않는다.
 
@@ -19,7 +20,7 @@ use ureq::Agent;
 const USAGE_URL: &str = "https://api.anthropic.com/api/oauth/usage";
 const USER_AGENT: &str = concat!("llm-bar/", env!("CARGO_PKG_VERSION"));
 const DAY_SECS: u64 = 24 * 60 * 60;
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// 갱신 도중에 끊으면 로그인이 풀릴 수 있어서, 보통 몇 초면 끝나지만 넉넉히 기다린다.
 const RENEW_TIMEOUT: Duration = Duration::from_secs(60);
 
@@ -61,7 +62,7 @@ pub struct ExtraUsage {
 
 #[derive(Debug, PartialEq)]
 pub enum FetchError {
-    /// 토큰이 없거나 만료됐다. 토큰은 Claude Code만 갱신할 수 있다.
+    /// 토큰이 없거나 만료됐다. 토큰은 Claude Code와 Codex만 갱신할 수 있다.
     SignIn,
     /// 서버가 요청을 제한했다. 얼마나 기다리라고 했는지도 담는다.
     RateLimited(Option<Duration>),

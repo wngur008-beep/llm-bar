@@ -48,7 +48,7 @@ select {
   font: inherit;
 }
 
-#autostart {
+input[type="checkbox"] {
   width: 16px;
   height: 16px;
 }

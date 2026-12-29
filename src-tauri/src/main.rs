@@ -3,6 +3,7 @@
 
 mod autostart;
 mod bar;
+mod chatgpt;
 mod cost;
 mod detail;
 mod menu;

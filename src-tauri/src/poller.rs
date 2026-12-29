@@ -7,8 +7,10 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
+use ureq::Agent;
 
 use crate::bar;
+use crate::chatgpt;
 use crate::settings::SettingsStore;
 use crate::usage::{self, FetchError, Usage};
 
@@ -76,19 +78,34 @@ impl Schedule {
     }
 }
 
-pub struct Poller {
+/// 서비스 하나의 마지막 결과. 하나가 실패하거나 늦어도 다른 쪽에 영향이 없게 따로 조회한다.
+pub struct Feed {
     latest: Mutex<Latest>,
     requests: Sender<()>,
 }
 
-impl Poller {
+impl Feed {
+    fn new() -> (Self, Receiver<()>) {
+        let (requests, received) = mpsc::channel();
+        (Self { latest: Mutex::default(), requests }, received)
+    }
+
     pub fn latest(&self) -> Latest {
         self.latest.lock().unwrap().clone()
     }
+}
 
+pub struct Poller {
+    pub claude: Feed,
+    pub chatgpt: Feed,
+}
+
+impl Poller {
     /// 지금 조회할 수 없으면 할 수 있을 때까지 미뤘다가 조회한다.
     pub fn refresh(&self) {
-        let _ = self.requests.send(());
+        for feed in [&self.claude, &self.chatgpt] {
+            let _ = feed.requests.send(());
+        }
     }
 }
 
@@ -98,39 +115,66 @@ pub fn refresh(poller: State<'_, Poller>) {
 }
 
 pub fn start(app: &AppHandle) {
-    let (requests, received) = mpsc::channel();
-    app.manage(Poller { latest: Mutex::default(), requests });
-    let app = app.clone();
-    thread::spawn(move || run(&app, &received));
+    let (claude, claude_requests) = Feed::new();
+    let (chatgpt, chatgpt_requests) = Feed::new();
+    app.manage(Poller { claude, chatgpt });
+
+    let handle = app.clone();
+    thread::spawn(move || {
+        let client = usage::client();
+        let mut renewed = None;
+        loop {
+            let result = fetch_claude(&client, &mut renewed);
+            finish(&handle, |poller| &poller.claude, result, &claude_requests);
+        }
+    });
+    let handle = app.clone();
+    thread::spawn(move || loop {
+        // 꺼져 있으면 설정이 바뀔 때까지 기다린다. 바뀌면 새로고침 요청이 온다.
+        while !handle.state::<SettingsStore>().get().chatgpt {
+            let _ = chatgpt_requests.recv();
+        }
+        finish(&handle, |poller| &poller.chatgpt, chatgpt::fetch(), &chatgpt_requests);
+    });
 }
 
 fn may_renew(last: Option<Instant>, now: Instant) -> bool {
     last.is_none_or(|last| now - last >= RENEW_GAP)
 }
 
-fn run(app: &AppHandle, received: &Receiver<()>) {
-    let client = usage::client();
-    let mut renewed = None;
-    loop {
-        let mut result = usage::fetch(&client);
-        if result == Err(FetchError::SignIn) && may_renew(renewed, Instant::now()) {
-            renewed = Some(Instant::now());
-            match usage::renew_sign_in() {
-                Ok(()) => result = usage::fetch(&client),
-                Err(e) => eprintln!("로그인을 갱신하지 못했습니다: {e}"),
-            }
+/// 로그인이 만료됐으면 갱신하고 한 번 더 조회한다.
+fn fetch_claude(client: &Agent, renewed: &mut Option<Instant>) -> Result<Usage, FetchError> {
+    let result = usage::fetch(client);
+    if result != Err(FetchError::SignIn) || !may_renew(*renewed, Instant::now()) {
+        return result;
+    }
+    *renewed = Some(Instant::now());
+    match usage::renew_sign_in() {
+        Ok(()) => usage::fetch(client),
+        Err(e) => {
+            eprintln!("로그인을 갱신하지 못했습니다: {e}");
+            result
         }
-        if let Err(e) = &result {
-            eprintln!("사용량을 조회하지 못했습니다: {e:?}");
-        }
-        let mut schedule = Schedule::after(&result, app.state::<SettingsStore>().get().interval(), Instant::now());
-        app.state::<Poller>().latest.lock().unwrap().record(result, usage::now_ms());
-        bar::push_state(app);
+    }
+}
 
-        while let Some(left) = schedule.next.checked_duration_since(Instant::now()) {
-            if received.recv_timeout(left.min(CLOCK_CHECK)).is_ok() {
-                schedule.refresh();
-            }
+/// 결과를 보관해 화면에 알리고, 다음 조회 시각까지 기다린다.
+fn finish(
+    app: &AppHandle,
+    feed: fn(&Poller) -> &Feed,
+    result: Result<Usage, FetchError>,
+    requests: &Receiver<()>,
+) {
+    if let Err(e) = &result {
+        eprintln!("사용량을 조회하지 못했습니다: {e:?}");
+    }
+    let mut schedule = Schedule::after(&result, app.state::<SettingsStore>().get().interval(), Instant::now());
+    feed(&app.state::<Poller>()).latest.lock().unwrap().record(result, usage::now_ms());
+    bar::push_state(app);
+
+    while let Some(left) = schedule.next.checked_duration_since(Instant::now()) {
+        if requests.recv_timeout(left.min(CLOCK_CHECK)).is_ok() {
+            schedule.refresh();
         }
     }
 }

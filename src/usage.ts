@@ -9,7 +9,8 @@ export interface Limit {
   resetsAt: number | null;
 }
 
-export interface BarState {
+/** 서비스 하나의 마지막 결과. */
+export interface Latest {
   /** 마지막으로 조회에 성공한 값. */
   usage: {
     plan: string | null;
@@ -22,6 +23,12 @@ export interface BarState {
   problem: "signIn" | "failed" | null;
   /** `usage`를 받은 시각(epoch ms). */
   updatedAt: number | null;
+}
+
+export interface BarState {
+  claude: Latest;
+  /** 설정에서 껐으면 null. */
+  chatgpt: Latest | null;
   lightTaskbar: boolean;
   /** 사용한 양 대신 남은 양을 보여 준다. */
   showRemaining: boolean;
@@ -67,11 +74,18 @@ export function drawMeter(
   line.style.left = `${showRemaining ? 100 - ideal : ideal}%`;
 }
 
+const SIGN_IN_HINT = {
+  claude: "Claude Code를 한 번 실행해 주세요",
+  chatgpt: "Codex에 ChatGPT로 로그인해 주세요",
+};
+/** 화면에서 그 서비스를 담는 요소의 id이기도 하다. */
+export type Service = keyof typeof SIGN_IN_HINT;
+
 /** 값 옆에 붙이는 안내. 보여 줄 값이 없으면 안내만 나온다. */
-export function noticeText({ usage, problem }: BarState): string {
+export function noticeText(service: Service, { usage, problem }: Latest): string {
   if (problem === null) return usage ? "" : "불러오는 중…";
   if (problem === "failed") return usage ? "오래된 값" : "사용량을 가져오지 못했습니다";
-  const hint = "Claude Code를 한 번 실행해 주세요";
+  const hint = SIGN_IN_HINT[service];
   return usage ? `오래된 값\n${hint}` : hint;
 }
 

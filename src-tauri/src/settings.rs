@@ -19,6 +19,8 @@ pub struct Settings {
     pub interval_minutes: u32,
     /// 켜면 사용한 양 대신 남은 양을 보여 준다.
     pub show_remaining: bool,
+    /// 끄면 ChatGPT 사용량을 조회하지도 보여 주지도 않는다.
+    pub chatgpt: bool,
     pub autostart: bool,
 }
 
@@ -30,6 +32,7 @@ impl Default for Settings {
             hidden: false,
             interval_minutes: 5,
             show_remaining: false,
+            chatgpt: true,
             autostart: false,
         }
     }
@@ -98,12 +101,14 @@ mod tests {
             s.locked = true;
             s.interval_minutes = 12;
             s.show_remaining = true;
+            s.chatgpt = false;
         });
         let expected = Settings {
             position: 0.25,
             locked: true,
             interval_minutes: 12,
             show_remaining: true,
+            chatgpt: false,
             ..Default::default()
         };
         assert_eq!(SettingsStore::load(path.clone()).get(), expected);

@@ -4,15 +4,42 @@ body {
 }
 
 #bar {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  align-content: center;
+  row-gap: 4px;
   width: max-content;
   height: 100vh;
   padding: 0 10px;
   white-space: nowrap;
 }
 
-#logo {
+/* 두 서비스의 같은 한도가 세로로 나란히 오게 칸을 맞춘다. */
+.service {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.five-hour {
+  grid-column: 2;
+}
+
+.seven-day {
+  grid-column: 3;
+}
+
+.notice {
+  grid-column: 2 / -1;
+  white-space: pre;
+}
+
+.limit:not([hidden]) ~ .notice {
+  grid-column: 4;
+}
+
+.logo {
   width: 16px;
   height: 16px;
   margin-right: 10px;
@@ -22,14 +49,15 @@ body {
   stroke-linecap: round;
 }
 
-.limit:not([hidden]) ~ :is(.limit, #notice) {
+#chatgpt .logo {
+  stroke: var(--text);
+}
+
+.limit:not([hidden]) ~ :is(.limit, .notice),
+.two-rows .seven-day {
   margin-left: 12px;
   padding-left: 12px;
   border-left: 1px solid var(--track);
-}
-
-#notice {
-  white-space: pre;
 }
 
 .reset::before {
@@ -38,4 +66,18 @@ body {
 
 .meter {
   margin-top: 4px;
+}
+
+/* 48px 높이의 작업표시줄에 두 줄이 들어가게 줄인다. */
+.two-rows p {
+  line-height: 14px;
+}
+
+.two-rows .meter {
+  margin-top: 2px;
+}
+
+.two-rows .pace {
+  top: -2px;
+  bottom: -2px;
 }

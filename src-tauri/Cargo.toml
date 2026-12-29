@@ -1,7 +1,7 @@
 [package]
 name = "llm-bar"
 version = "0.1.0"
-description = "Claude usage bar for the Windows taskbar"
+description = "Claude and ChatGPT usage bar for the Windows taskbar"
 edition = "2021"
 # 설치된 Rust로 빌드되는 의존성만 고르게 한다.
 rust-version = "1.94"

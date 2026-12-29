@@ -48,6 +48,7 @@ pub fn save_settings(
     app: AppHandle,
     interval_minutes: u32,
     show_remaining: bool,
+    chatgpt: bool,
     autostart: bool,
 ) -> Settings {
     let store = app.state::<SettingsStore>();
@@ -62,11 +63,12 @@ pub fn save_settings(
     store.update(|s| {
         s.interval_minutes = interval_minutes;
         s.show_remaining = show_remaining;
+        s.chatgpt = chatgpt;
         s.autostart = applied;
     });
     let after = store.get();
-    if after.interval() != before.interval() {
-        // 새 주기는 다음 조회가 끝난 때부터 센다.
+    if after.interval() != before.interval() || after.chatgpt != before.chatgpt {
+        // 새 주기는 다음 조회가 끝난 때부터 센다. 새로 켠 ChatGPT는 바로 조회한다.
         app.state::<Poller>().refresh();
     }
     bar::push_state(&app);

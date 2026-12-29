@@ -3,19 +3,19 @@ import {
   type BarState,
   drawMeter,
   FIVE_HOURS,
+  type Latest,
   type Limit,
   noticeText,
+  type Service,
   timeLeft,
   watchState,
   WEEK,
 } from "./usage";
 
 const bar = document.getElementById("bar")!;
-const notice = document.getElementById("notice")!;
 let sentWidth = 0;
 
-function renderLimit(id: string, limit: Limit | null, period: number, showRemaining: boolean) {
-  const root = document.getElementById(id)!;
+function renderLimit(root: HTMLElement, limit: Limit | null, period: number, showRemaining: boolean) {
   root.hidden = limit === null;
   if (limit === null) return;
   drawMeter(root, limit, period, showRemaining);
@@ -24,12 +24,25 @@ function renderLimit(id: string, limit: Limit | null, period: number, showRemain
   reset.textContent = limit.resetsAt === null ? "" : timeLeft(limit.resetsAt);
 }
 
-function render(state: BarState) {
-  bar.classList.toggle("stale", state.problem !== null);
-  renderLimit("five-hour", state.usage?.fiveHour ?? null, FIVE_HOURS, state.showRemaining);
-  renderLimit("seven-day", state.usage?.sevenDay ?? null, WEEK, state.showRemaining);
-  notice.textContent = noticeText(state);
+function renderService(service: Service, latest: Latest | null, showRemaining: boolean) {
+  const root = document.getElementById(service)!;
+  root.hidden = latest === null;
+  if (latest === null) return;
+  const part = (name: string) => root.querySelector<HTMLElement>(`.${name}`)!;
+  root.classList.toggle("stale", latest.problem !== null);
+  renderLimit(part("five-hour"), latest.usage?.fiveHour ?? null, FIVE_HOURS, showRemaining);
+  renderLimit(part("seven-day"), latest.usage?.sevenDay ?? null, WEEK, showRemaining);
+  const notice = part("notice");
+  const text = noticeText(service, latest);
+  // 두 서비스를 함께 보여 줄 때는 한 줄씩만 쓸 수 있다.
+  notice.textContent = bar.classList.contains("two-rows") ? text.replace("\n", " · ") : text;
   notice.hidden = notice.textContent === "";
+}
+
+function render(state: BarState) {
+  bar.classList.toggle("two-rows", state.chatgpt !== null);
+  renderService("claude", state.claude, state.showRemaining);
+  renderService("chatgpt", state.chatgpt, state.showRemaining);
   fitWindow();
 }
 

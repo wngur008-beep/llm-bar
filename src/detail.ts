@@ -4,15 +4,18 @@ import {
   type BarState,
   drawMeter,
   FIVE_HOURS,
+  type Latest,
   type Limit,
   MINUTE,
   noticeText,
   pace,
+  type Service,
   timeLeft,
   watchState,
   WEEK,
 } from "./usage";
 
+/** Claude만 구한다. */
 interface Cost {
   /** 한도별로 이번 구간에 쓴 금액(원). */
   fiveHour: number | null;
@@ -33,7 +36,7 @@ const won = new Intl.NumberFormat("ko-KR", { maximumSignificantDigits: 3 });
 
 let current: BarState;
 let cost: Cost | undefined;
-/** `cost`를 구할 때 쓴 사용량을 받은 시각. */
+/** `cost`를 구할 때 쓴 Claude 사용량을 받은 시각. */
 let costOf: number | null | undefined;
 let sentSize = "";
 
@@ -78,12 +81,7 @@ function limitSection(title: string, limit: Limit, period: number, spent: string
   return root;
 }
 
-function showText(id: string, text: string) {
-  element(id).textContent = text;
-  element(id).hidden = text === "";
-}
-
-function extraText(usage: BarState["usage"]): string {
+function extraText(usage: Latest["usage"]): string {
   if (!usage?.extra) return "";
   const { used, monthlyLimit, currency } = usage.extra;
   const money = new Intl.NumberFormat("ko-KR", { style: "currency", currency });
@@ -91,36 +89,58 @@ function extraText(usage: BarState["usage"]): string {
   return `추가 사용량 ${money.format(used)}${limit}`;
 }
 
+function renderService(
+  service: Service,
+  latest: Latest | null,
+  spent: { fiveHour: string | null; sevenDay: string | null },
+) {
+  const root = element(service);
+  root.hidden = latest === null;
+  if (latest === null) return;
+  const { usage } = latest;
+  const showText = (name: string, text: string) => {
+    const line = root.querySelector<HTMLElement>(`.${name}`)!;
+    line.textContent = text;
+    line.hidden = text === "";
+  };
+  root.classList.toggle("stale", latest.problem !== null);
+  showText("plan", usage?.plan ?? "");
+  showText("notice", noticeText(service, latest));
+
+  const sections: HTMLElement[] = [];
+  if (usage?.fiveHour) sections.push(limitSection("5시간", usage.fiveHour, FIVE_HOURS, spent.fiveHour));
+  if (usage?.sevenDay) sections.push(limitSection("주간", usage.sevenDay, WEEK, spent.sevenDay));
+  for (const { model, limit } of usage?.models ?? []) {
+    sections.push(limitSection(`주간 · ${model}`, limit, WEEK, null));
+  }
+  const limits = root.querySelector<HTMLElement>(".limits")!;
+  limits.replaceChildren(...sections);
+  limits.hidden = sections.length === 0;
+  showText("extra", extraText(usage));
+}
+
+/** 두 서비스를 받은 시각이 다르면 따로 적는다. */
+function updatedText({ claude, chatgpt }: BarState): string {
+  const at = (latest: Latest | null) => (latest?.updatedAt ? clock.format(latest.updatedAt) : "");
+  const [first, second] = [at(claude), at(chatgpt)];
+  if (first && second && first !== second) return `Claude ${first} · ChatGPT ${second} 갱신`;
+  return first || second ? `${first || second} 갱신` : "";
+}
+
 function render(state: BarState) {
   current = state;
-  if (state.updatedAt !== costOf) {
-    costOf = state.updatedAt;
+  if (state.claude.updatedAt !== costOf) {
+    costOf = state.claude.updatedAt;
     void invoke<Cost>("cost").then((result) => {
       cost = result;
       // 계산하는 사이에 새 상태가 왔을 수 있다.
       render(current);
     });
   }
-  const { usage, updatedAt } = state;
-  main.classList.toggle("stale", state.problem !== null);
-  showText("plan", usage?.plan ?? "");
-  showText("notice", noticeText(state));
-
-  const sections: HTMLElement[] = [];
-  if (usage?.fiveHour) {
-    sections.push(limitSection("5시간", usage.fiveHour, FIVE_HOURS, costText(cost?.fiveHour)));
-  }
-  if (usage?.sevenDay) {
-    sections.push(limitSection("주간", usage.sevenDay, WEEK, costText(cost?.sevenDay)));
-  }
-  for (const { model, limit } of usage?.models ?? []) {
-    sections.push(limitSection(`주간 · ${model}`, limit, WEEK, null));
-  }
-  element("limits").replaceChildren(...sections);
-  element("limits").hidden = sections.length === 0;
-
-  showText("extra", extraText(usage));
-  element("updated").textContent = updatedAt === null ? "" : `${clock.format(updatedAt)} 갱신`;
+  const spent = { fiveHour: costText(cost?.fiveHour), sevenDay: costText(cost?.sevenDay) };
+  renderService("claude", state.claude, spent);
+  renderService("chatgpt", state.chatgpt, { fiveHour: null, sevenDay: null });
+  element("updated").textContent = updatedText(state);
   fitWindow();
 }
 
