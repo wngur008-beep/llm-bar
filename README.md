@@ -1,5 +1,7 @@
 # LLM Bar
 
+[English](#english)
+
 Windows 11 작업표시줄 위에 Claude와 ChatGPT 사용량을 보여 주는 가벼운 상태바입니다.
 
 ```text
@@ -19,7 +21,7 @@ Anthropic이나 OpenAI가 만들거나 보증하는 앱이 아닙니다. 개인�
 
 ## 설치와 실행
 
-[개발과 빌드](#개발과-빌드)대로 만든 `src-tauri\target\release\bundle\nsis\LLM Bar_0.1.0_x64-setup.exe`를 실행합니다. 관리자 권한은 필요 없습니다.
+[Releases](https://github.com/wngur008-beep/llm-bar/releases/latest)에서 설치 파일을 받아 실행합니다. 관리자 권한은 필요 없습니다.
 서명하지 않은 파일이라 Windows가 "Windows의 PC 보호" 창을 띄울 수 있습니다.
 
 지울 때는 Windows 설정의 "설치된 앱"에서 LLM Bar를 제거합니다.
@@ -45,7 +47,7 @@ Node.js 20 이상, Rust 1.94 이상(stable-msvc), Visual Studio C++ Build Tools�
 npm install
 npm run tauri dev      # 개발용 실행
 npm run build          # 화면 타입 검사와 빌드
-npm run tauri build    # 설치 파일 만들기
+npm run tauri build    # 설치 파일 만들기(src-tauri\target\release\bundle\nsis)
 ```
 
 단위 테스트는 `npm run build`를 한 번 한 뒤 `src-tauri` 폴더에서 `cargo test`로 돌립니다.
@@ -99,3 +101,85 @@ ChatGPT 조회를 실제로 해 보려면 `cargo test -- --ignored`를 씁니다
 
 [MIT](LICENSE)입니다. 일부 코드는 [Pane](https://github.com/ItsJazii/pane)(MIT)에서 옮겨 왔습니다. 전문은
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)에 있습니다.
+
+---
+
+# English
+
+A lightweight bar that shows your Claude and ChatGPT usage on the Windows 11 taskbar.
+
+```text
+Claude   5 hours 42% · 2h 14m left | week 38% · 4 days left
+ChatGPT  5 hours  3% · 4h 24m left | week 12% · 6 days left
+```
+
+This is a personal project. It is not made or endorsed by Anthropic or OpenAI. The app's interface is in Korean only.
+
+## Requirements
+
+- Windows 11 with WebView2 (included in Windows 11)
+- [Claude Code](https://code.claude.com/docs) for the terminal, signed in with a Claude subscription.
+  The `claude` command must be on your PATH so that an expired sign-in can be renewed automatically.
+- For ChatGPT usage, the [Codex CLI](https://learn.chatgpt.com/docs/codex/cli), signed in with ChatGPT.
+  The `codex` command must be on your PATH. If you don't use it, turn off "ChatGPT 사용량 표시" (Show ChatGPT usage) in the settings.
+
+## Install
+
+Download the installer from [Releases](https://github.com/wngur008-beep/llm-bar/releases/latest) and run it. It does not need administrator rights.
+The file is not signed, so Windows may show a "Windows protected your PC" warning.
+
+To remove it, uninstall LLM Bar from "Installed apps" in Windows Settings.
+
+## Usage
+
+| Action | Result |
+| --- | --- |
+| Left-click the bar | Detail widget: reset times, suggested pace, estimated cost, refresh |
+| Drag the bar sideways | Move it (unless the position is locked) |
+| Right-click the bar, or click the tray icon | Refresh, settings, show bar, lock position, quit |
+
+- The meters turn orange at 70% used and red at 90%.
+- The vertical line on a meter is the suggested pace: how much you would have used by now if you spread the limit evenly until it resets.
+- "받아 둔 초기화" (saved resets) in the widget is the number of unused ChatGPT (Codex) limit resets and when they expire. The app only shows them and never uses one.
+- In the settings you can change the refresh interval (1 to 30 minutes), used or remaining amounts, whether ChatGPT is shown, and whether the app starts with Windows.
+
+## Build
+
+You need Node.js 20 or later, Rust 1.94 or later (stable-msvc), and the Visual Studio C++ Build Tools.
+
+```powershell
+npm install
+npm run tauri dev      # run for development
+npm run build          # type-check and build the pages
+npm run tauri build    # create the installer in src-tauri\target\release\bundle\nsis
+```
+
+Run `npm run build` once, then run the unit tests with `cargo test` in the `src-tauri` folder.
+
+## Data and security
+
+- The Claude sign-in file (`%USERPROFILE%\.claude\.credentials.json`, or the folder in `CLAUDE_CONFIG_DIR`) is only read, never changed.
+  The token is never written to the screen, logs or settings.
+- When the token has expired, the app briefly runs `claude -p "/usage"` without a window so that Claude Code renews it.
+  This does not call a model or use up your limits.
+- ChatGPT usage comes from running `codex app-server` without a window for about a second. The app does not read your ChatGPT token;
+  Codex connects to OpenAI and renews the sign-in itself. This does not call a model either.
+- The only server the app itself connects to is `api.anthropic.com`.
+- The estimated cost is worked out by counting tokens in this PC's Claude Code logs. Your conversations are not stored or sent anywhere.
+- Settings are saved in `%APPDATA%\local.claude-bar\settings.json`.
+
+## Known limits
+
+- The Claude usage address is not a documented public API, and Codex marks `codex app-server` as experimental. Either can change without notice.
+- The ChatGPT values are the 5-hour and weekly limits shared with Codex, not the limits on chat messages.
+- The cost is for Claude only. It is an estimate based on API prices, not your bill. It counts only Claude Code use on this PC,
+  in Korean won at a fixed rate (1 USD = 1,335 KRW).
+- The app cannot show whether you have a saved limit reset for Claude, because the server does not tell this app.
+  [Check](https://support.claude.com/en/articles/17007452-what-is-a-limit-reset) under Settings > Usage on claude.ai or in the Claude app.
+- The bar appears only on the primary monitor's horizontal taskbar, and hides when the taskbar is hidden or an app is full screen.
+- It uses about 170 MB of memory, because it runs on WebView2.
+
+## License
+
+[MIT](LICENSE). Some of the code comes from [Pane](https://github.com/ItsJazii/pane) (MIT); see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
