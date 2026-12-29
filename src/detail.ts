@@ -167,7 +167,6 @@ void listen("bar-state", () => {
   refresh.disabled = false;
   refresh.textContent = "새로고침";
 });
-element("open-reset").addEventListener("click", () => void invoke("open_reset"));
 addEventListener("keydown", (event) => {
   if (event.key === "Escape") void invoke("close_detail");
 });

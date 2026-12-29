@@ -65,7 +65,7 @@ pub fn show_detail(window: WebviewWindow, width: i32, height: i32) -> tauri::Res
 }
 
 /// 내용 크기가 `width` x `height`(물리 픽셀)가 되게 막대 위에 놓는다.
-pub fn place(window: &WebviewWindow, width: i32, height: i32) -> tauri::Result<()> {
+fn place(window: &WebviewWindow, width: i32, height: i32) -> tauri::Result<()> {
     let bar = window.get_webview_window("bar").ok_or(tauri::Error::WindowNotFound)?.hwnd()?;
     if let (Some(rect), Some(monitor)) = (window_rect(bar), primary_monitor()) {
         let (left, top) = popup_origin(rect, monitor, (width, height), unsafe { GetDpiForWindow(bar) });

@@ -10,7 +10,6 @@ mod menu;
 mod options;
 mod placement;
 mod poller;
-mod reset;
 mod settings;
 mod taskbar;
 mod usage;
@@ -44,7 +43,6 @@ fn main() {
             options::save_settings,
             options::settings,
             poller::refresh,
-            reset::open_reset,
         ])
         .on_menu_event(menu::on_event)
         .setup(|app| {

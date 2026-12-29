@@ -35,8 +35,6 @@ Anthropic이나 OpenAI가 만들거나 보증하는 앱이 아닙니다. 개인�
 - 진행 막대는 사용한 양이 70% 이상이면 주황, 90% 이상이면 빨강입니다.
 - 진행 막대의 세로선은 적정 사용량입니다. 초기화될 때까지 고르게 나눠 쓴다면 지금쯤 썼을 양입니다.
 - 설정에서 갱신 주기(1~30분), 사용한 양/남은 양, ChatGPT 사용량 표시, Windows 시작 시 자동 실행을 바꿉니다.
-- 위젯의 "세션 초기화"는 claude.ai의 사용량 설정을 앱 창으로 엽니다. 처음에는 로그인해야 하고,
-  받아 둔 한도 초기화가 있을 때만 쓸 수 있습니다. 한 번 쓰면 되돌릴 수 없습니다.
 
 ## 개발과 빌드
 
@@ -67,7 +65,6 @@ ChatGPT 조회를 실제로 해 보려면 `cargo test -- --ignored`를 씁니다
 | `src-tauri/src/detail.rs`, `cost.rs` | 상세 위젯, 사용 금액 어림 |
 | `src-tauri/src/options.rs`, `settings.rs`, `autostart.rs` | 설정 창, 저장, 자동 실행 |
 | `src-tauri/src/menu.rs` | 오른쪽 클릭 메뉴와 트레이 아이콘 |
-| `src-tauri/src/reset.rs` | claude.ai 창 |
 | `bar.html`, `detail.html`, `options.html`, `src/` | 화면 |
 
 ## 데이터와 보안
@@ -78,26 +75,24 @@ ChatGPT 조회를 실제로 해 보려면 `cargo test -- --ignored`를 씁니다
   모델을 부르지 않는 명령이라 사용량을 쓰지 않습니다. 갱신에 실패하면 10분 뒤에 다시 시도합니다.
 - ChatGPT 사용량은 `codex app-server`를 창 없이 1초쯤 실행해 물어봅니다. 이 앱은 ChatGPT 토큰을 읽지 않습니다.
   OpenAI 서버에 접속하고 로그인을 갱신하는 일은 Codex가 합니다. 모델을 부르지 않아 사용량을 쓰지 않습니다.
-- 앱이 직접 접속하는 곳은 `api.anthropic.com`뿐입니다. 예외로 "세션 초기화" 창은 claude.ai와 로그인에 필요한 곳에 접속합니다.
+- 앱이 직접 접속하는 곳은 `api.anthropic.com`뿐입니다.
 - 사용 금액은 이 PC의 Claude Code 기록(`projects` 폴더)에서 토큰 수를 세어 구합니다. 대화 내용은 보관하거나 보내지 않습니다.
-- 설정은 `%APPDATA%\local.claude-bar\settings.json`에, claude.ai 창의 로그인 상태는
-  `%LOCALAPPDATA%\local.claude-bar\claude.ai`에 저장됩니다.
+- 설정은 `%APPDATA%\local.claude-bar\settings.json`에 저장됩니다.
 
 ## 알려진 한계
 
 - 사용량 조회 주소는 공개 문서로 보장된 API가 아니라서 예고 없이 바뀌거나 막힐 수 있습니다.
 - ChatGPT 쪽 값은 Codex와 함께 쓰는 5시간, 주간 한도입니다. 채팅 메시지 한도는 나오지 않습니다.
 - `codex app-server`는 Codex가 실험 기능으로 표시한 것이라 Codex를 업데이트하면 형식이 바뀔 수 있습니다.
-- 사용 금액과 "세션 초기화"는 Claude만 됩니다.
+- 사용 금액은 Claude만 됩니다.
+- 받아 둔 한도 초기화가 있는지는 보여 주지 못합니다. 서버가 이 앱에는 알려 주지 않습니다.
+  claude.ai나 Claude 앱의 설정 > 사용량에서 [확인하세요](https://support.claude.com/en/articles/17007452-what-is-a-limit-reset).
 - 사용 금액은 실제 청구액이 아니라 API 요금으로 환산한 어림값입니다. 이 PC의 Claude Code 사용분만 세고,
   환율(1달러 = 1,335원)과 모델별 요금표는 코드에 고정돼 있습니다.
 - 마지막 값은 저장하지 않으므로 앱을 켠 직후에는 조회가 끝날 때까지 값이 없습니다.
 - 주 모니터의 가로 작업표시줄에만 뜹니다. 전체 화면 앱이 있거나 작업표시줄이 숨으면 막대도 숨습니다.
 - 시작 메뉴 같은 Windows 화면이 막대를 잠시 가릴 수 있습니다.
-- WebView2를 쓰므로 메모리를 약 170MB 쓰고, claude.ai 창을 여는 동안에는 약 830MB까지 늘어납니다.
-- Anthropic은 다른 개발자의 앱이 Claude.ai 로그인을 제공하는 것을
-  [허용하지 않습니다](https://code.claude.com/docs/en/legal-and-compliance).
-  이 앱을 다른 사람에게 나눠 주려면 "세션 초기화" 창을 빼는 편이 안전합니다.
+- WebView2를 쓰므로 메모리를 약 170MB 씁니다.
 
 ## 라이선스 고지
 
