@@ -43,6 +43,7 @@ fn main() {
             options::save_settings,
             options::settings,
             poller::refresh,
+            poller::sign_in,
         ])
         .on_menu_event(menu::on_event)
         .setup(|app| {

@@ -4,9 +4,10 @@
 //!
 //! 인증 파일은 읽기만 한다. 토큰은 요청 헤더에만 쓰고 이 파일 밖으로 내보내지 않는다.
 
+use std::io;
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -23,6 +24,8 @@ const DAY_SECS: u64 = 24 * 60 * 60;
 pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 /// 갱신 도중에 끊으면 로그인이 풀릴 수 있어서, 보통 몇 초면 끝나지만 넉넉히 기다린다.
 const RENEW_TIMEOUT: Duration = Duration::from_secs(60);
+/// 브라우저에서 로그인하지 않고 닫으면 Claude Code는 계속 기다린다. 그때 끊을 시간이다.
+pub const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 
 /// 응답에 없는 항목은 비워 두고 화면에서 숨긴다.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -73,8 +76,10 @@ pub struct BankedResets {
 
 #[derive(Debug, PartialEq)]
 pub enum FetchError {
-    /// 토큰이 없거나 만료됐다. 토큰은 Claude Code와 Codex만 갱신할 수 있다.
+    /// 로그인하지 않았거나 로그인 기한이 끝났다. 사용자가 다시 로그인해야 한다.
     SignIn,
+    /// 로그인은 남아 있고 토큰만 만료됐다. Claude Code가 갱신할 수 있다.
+    Expired,
     /// 서버가 요청을 제한했다. 얼마나 기다리라고 했는지도 담는다.
     RateLimited(Option<Duration>),
     Failed(String),
@@ -103,7 +108,7 @@ pub fn client() -> Agent {
 pub fn fetch(client: &Agent) -> Result<Usage, FetchError> {
     let now = OffsetDateTime::now_utc();
     let credentials = read_credentials().ok_or(FetchError::SignIn)?;
-    let token = access_token(&credentials, now).ok_or(FetchError::SignIn)?;
+    let token = access_token(&credentials, now)?;
     let mut response = client
         .get(USAGE_URL)
         .header("authorization", format!("Bearer {token}"))
@@ -118,20 +123,39 @@ pub fn fetch(client: &Agent) -> Result<Usage, FetchError> {
 
 /// Claude Code를 창 없이 잠깐 실행해서 만료된 토큰을 스스로 갱신하게 한다.
 /// `/usage`는 모델을 부르지 않는 내장 명령이라 사용량을 쓰지 않는다.
-pub fn renew_sign_in() -> Result<(), String> {
-    let dir = config_dir().ok_or("설정 폴더를 찾지 못했습니다")?;
-    let mut claude = Command::new("claude")
-        .args(["-p", "/usage", "--safe-mode", "--no-session-persistence"])
+pub fn renew_sign_in() -> Result<(), FetchError> {
+    let dir = config_dir().ok_or(FetchError::SignIn)?;
+    let claude = claude(&["-p", "/usage", "--safe-mode", "--no-session-persistence"])
         .current_dir(dir)
+        .spawn()
+        // 설치하지 않은 것도 로그인하지 않은 것과 같은 안내를 한다.
+        .map_err(|_| FetchError::SignIn)?;
+    wait(claude, RENEW_TIMEOUT).map_err(FetchError::Failed)
+}
+
+/// Claude Code의 로그인 화면을 기본 브라우저로 연다. 로그인을 마치면 Claude Code가
+/// 인증 파일을 새로 쓰고 끝난다.
+pub fn start_sign_in() -> io::Result<Child> {
+    claude(&["auth", "login"]).spawn()
+}
+
+/// Claude Code를 창 없이 실행하는 명령.
+fn claude(args: &[&str]) -> Command {
+    let mut command = Command::new("claude");
+    command
+        .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .creation_flags(CREATE_NO_WINDOW)
-        .spawn()
-        .map_err(|e| e.to_string())?;
+        .creation_flags(CREATE_NO_WINDOW);
+    command
+}
+
+/// Claude Code가 끝날 때까지 기다리고, `timeout`이 지나면 끊는다.
+pub fn wait(mut claude: Child, timeout: Duration) -> Result<(), String> {
     let started = Instant::now();
     while claude.try_wait().map_err(|e| e.to_string())?.is_none() {
-        if started.elapsed() > RENEW_TIMEOUT {
+        if started.elapsed() > timeout {
             let _ = claude.kill();
             return Err("Claude Code가 끝나지 않습니다".into());
         }
@@ -152,14 +176,19 @@ fn read_credentials() -> Option<String> {
     std::fs::read_to_string(config_dir()?.join(".credentials.json")).ok()
 }
 
-/// 만료되지 않은 토큰만 돌려준다. 왜 없는지 알리면서 파일 내용을 흘리지 않도록 이유는 버린다.
-fn access_token(credentials: &str, now: OffsetDateTime) -> Option<String> {
-    let doc: Value = serde_json::from_str(credentials).ok()?;
+/// 만료되지 않은 토큰만 돌려준다. 로그인 기한이 끝나거나 로그인이 거부되면 Claude Code가
+/// 갱신 토큰을 비운다. 그래서 갱신 토큰이 남아 있으면 아직 갱신할 수 있는 것으로 본다.
+fn access_token(credentials: &str, now: OffsetDateTime) -> Result<String, FetchError> {
+    // 파일 내용을 흘리지 않도록 읽지 못한 이유는 버린다.
+    let doc: Value = serde_json::from_str(credentials).map_err(|_| FetchError::SignIn)?;
     let oauth = &doc["claudeAiOauth"];
-    if oauth["expiresAt"].as_f64().is_some_and(|at| at <= epoch_ms(now) as f64) {
-        return None;
+    let token = |key: &str| oauth[key].as_str().filter(|token| !token.is_empty());
+    let expired = oauth["expiresAt"].as_f64().is_some_and(|at| at <= epoch_ms(now) as f64);
+    match token("accessToken") {
+        Some(access) if !expired => Ok(access.to_owned()),
+        _ if token("refreshToken").is_some() => Err(FetchError::Expired),
+        _ => Err(FetchError::SignIn),
     }
-    oauth["accessToken"].as_str().filter(|token| !token.is_empty()).map(str::to_owned)
 }
 
 fn plan(credentials: &str) -> Option<String> {
@@ -188,7 +217,7 @@ fn read_response(
     let error = body["error"]["type"].as_str().unwrap_or_default();
     match status {
         200 => parse(&body).ok_or_else(|| FetchError::Failed("응답에 사용량이 없습니다".into())),
-        401 => Err(FetchError::SignIn),
+        401 => Err(FetchError::Expired),
         // 요청 제한을 403과 rate_limit_error로 알리기도 한다.
         _ if status == 429 || error == "rate_limit_error" => {
             Err(FetchError::RateLimited(retry_after.and_then(|v| wait_time(v, now))))
@@ -419,17 +448,31 @@ mod tests {
     fn only_an_unexpired_token_is_used() {
         let file = |oauth: Value| json!({ "claudeAiOauth": oauth, "mcpOAuth": {} }).to_string();
         let token = |oauth: Value| access_token(&file(oauth), now());
-        let valid = Some("fake-token".to_owned());
+        let valid = Ok("fake-token".to_owned());
         assert_eq!(token(json!({ "accessToken": "fake-token", "expiresAt": NOW_MS + 1 })), valid);
         // 만료 시각을 모르면 서버가 판단하게 둔다.
         assert_eq!(token(json!({ "accessToken": "fake-token" })), valid);
 
-        assert_eq!(token(json!({ "accessToken": "fake-token", "expiresAt": NOW_MS })), None);
-        assert_eq!(token(json!({ "accessToken": "", "expiresAt": NOW_MS + 1 })), None);
-        assert_eq!(token(json!({ "expiresAt": NOW_MS + 1 })), None);
+        let sign_in = Err(FetchError::SignIn);
+        assert_eq!(token(json!({ "accessToken": "fake-token", "expiresAt": NOW_MS })), sign_in);
+        assert_eq!(token(json!({ "accessToken": "", "expiresAt": NOW_MS + 1 })), sign_in);
+        assert_eq!(token(json!({ "expiresAt": NOW_MS + 1 })), sign_in);
         for text in ["", "{ broken", "{}", "[]"] {
-            assert_eq!(access_token(text, now()), None);
+            assert_eq!(access_token(text, now()), sign_in);
         }
+    }
+
+    /// 갱신 토큰이 남아 있는데 로그인하라고 하면 안 된다. 인터넷이 잠깐 끊겨도 이 상태가 된다.
+    #[test]
+    fn an_expired_token_is_told_apart_from_an_ended_sign_in() {
+        let state = |access: &str, refresh: &str, expires_at: i64| {
+            let oauth = json!({ "accessToken": access, "refreshToken": refresh, "expiresAt": expires_at });
+            access_token(&json!({ "claudeAiOauth": oauth }).to_string(), now())
+        };
+        assert_eq!(state("fake-token", "fake-refresh", NOW_MS), Err(FetchError::Expired));
+        assert_eq!(state("", "fake-refresh", NOW_MS + 1), Err(FetchError::Expired));
+        // 로그인 기한이 끝나면 Claude Code가 파일을 이렇게 바꾼다.
+        assert_eq!(state("", "", 0), Err(FetchError::SignIn));
     }
 
     #[test]
@@ -465,7 +508,7 @@ mod tests {
     fn other_responses_are_told_apart() {
         let read = |status, body| read_response(status, None, body, now());
         assert!(read(200, r#"{ "five_hour": { "utilization": 1 } }"#).is_ok());
-        assert_eq!(read(401, ""), Err(FetchError::SignIn));
+        assert_eq!(read(401, ""), Err(FetchError::Expired));
         let forbidden = r#"{ "error": { "type": "permission_error" } }"#;
         assert_eq!(read(403, forbidden), Err(FetchError::Failed("HTTP 403 permission_error".into())));
         for (status, body) in [(200, "<html>"), (200, "{}"), (302, ""), (500, "")] {

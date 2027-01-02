@@ -75,7 +75,9 @@ ChatGPT 조회를 실제로 해 보려면 `cargo test -- --ignored`를 씁니다
 - Claude 로그인 파일(`%USERPROFILE%\.claude\.credentials.json`, `CLAUDE_CONFIG_DIR`이 있으면 그 폴더)은 읽기만 합니다.
   토큰은 Rust 쪽에만 두고 화면, 로그, 설정 파일로 내보내지 않습니다.
 - 토큰이 만료되면 Claude Code를 `claude -p "/usage"`로 창 없이 잠깐 실행해 스스로 갱신하게 합니다.
-  모델을 부르지 않는 명령이라 사용량을 쓰지 않습니다. 갱신에 실패하면 10분 뒤에 다시 시도합니다.
+  모델을 부르지 않는 명령이라 사용량을 쓰지 않습니다. 갱신에 실패하면 1분 뒤에 다시 시도합니다.
+- Claude Code 로그인에는 기한이 있고, 토큰을 갱신해도 늘어나지 않습니다. 기한이 끝나면 위젯에 "브라우저에서 로그인" 버튼이 나옵니다.
+  누르면 `claude auth login`을 창 없이 실행해 기본 브라우저에 로그인 화면을 엽니다. 비밀번호는 이 앱을 거치지 않습니다.
 - ChatGPT 사용량은 `codex app-server`를 창 없이 1초쯤 실행해 물어봅니다. 이 앱은 ChatGPT 토큰을 읽지 않습니다.
   OpenAI 서버에 접속하고 로그인을 갱신하는 일은 Codex가 합니다. 모델을 부르지 않아 사용량을 쓰지 않습니다.
 - 앱이 직접 접속하는 곳은 `api.anthropic.com`뿐입니다.
@@ -162,6 +164,9 @@ Run `npm run build` once, then run the unit tests with `cargo test` in the `src-
   The token is never written to the screen, logs or settings.
 - When the token has expired, the app briefly runs `claude -p "/usage"` without a window so that Claude Code renews it.
   This does not call a model or use up your limits.
+- A Claude Code sign-in has an end date, and renewing the token does not move it. After that date the widget shows a
+  "브라우저에서 로그인" (Sign in with the browser) button. It runs `claude auth login` without a window, which opens the sign-in page
+  in your default browser. Your password never passes through this app.
 - ChatGPT usage comes from running `codex app-server` without a window for about a second. The app does not read your ChatGPT token;
   Codex connects to OpenAI and renews the sign-in itself. This does not call a model either.
 - The only server the app itself connects to is `api.anthropic.com`.

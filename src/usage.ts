@@ -77,7 +77,7 @@ export function drawMeter(
 }
 
 const SIGN_IN_HINT = {
-  claude: "Claude Code를 한 번 실행해 주세요",
+  claude: "Claude Code에 로그인해 주세요",
   chatgpt: "Codex에 ChatGPT로 로그인해 주세요",
 };
 /** 화면에서 그 서비스를 담는 요소의 id이기도 하다. */

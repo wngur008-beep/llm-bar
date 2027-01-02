@@ -72,6 +72,10 @@ h2 {
   white-space: pre-line;
 }
 
+#sign-in {
+  justify-self: start;
+}
+
 .limits {
   display: grid;
   gap: 18px;

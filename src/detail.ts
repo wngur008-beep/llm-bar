@@ -27,6 +27,7 @@ interface Cost {
 const element = (id: string) => document.getElementById(id)!;
 const main = element("detail");
 const refresh = element("refresh") as HTMLButtonElement;
+const signIn = element("sign-in") as HTMLButtonElement;
 const template = element("limit") as HTMLTemplateElement;
 
 const clock = new Intl.DateTimeFormat("ko-KR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -145,6 +146,7 @@ function render(state: BarState) {
   }
   const spent = { fiveHour: costText(cost?.fiveHour), sevenDay: costText(cost?.sevenDay) };
   renderService("claude", state.claude, spent);
+  signIn.hidden = state.claude.problem !== "signIn";
   renderService("chatgpt", state.chatgpt, { fiveHour: null, sevenDay: null });
   const resets = state.chatgpt?.usage?.resets ?? null;
   element("resets").hidden = resets === null;
@@ -175,6 +177,14 @@ refresh.addEventListener("click", () => {
 void listen("bar-state", () => {
   refresh.disabled = false;
   refresh.textContent = "새로고침";
+});
+signIn.addEventListener("click", () => {
+  // 브라우저가 앞으로 나오면 위젯은 저절로 닫힌다. 다시 열면 다시 누를 수 있다.
+  signIn.disabled = true;
+  signIn.textContent = "브라우저에서 계속해 주세요";
+  invoke("sign_in").catch(() => {
+    signIn.textContent = "Claude Code를 실행하지 못했습니다";
+  });
 });
 addEventListener("keydown", (event) => {
   if (event.key === "Escape") void invoke("close_detail");
